@@ -21,7 +21,7 @@ Providers: **OpenRouter** · **NVIDIA NIM** · **DeepSeek** · **OpenCode Go** �
 
 ## Why Voidcast
 
-- **Made for models you can afford.** The coding prompt is short and keeps the agent on the task, so DeepSeek or GLM on a $10/month OpenCode Go plan does real work: building, fixing, testing. How it does on real tasks: [Benchmark](docs/benchmark.md).
+- **Made for models you can afford.** The coding prompt is short and keeps the agent on the task, so DeepSeek or GLM on a $10/month OpenCode Go plan does real work: building, fixing, testing. On the public Airbench agent checkup it scored 100% with DeepSeek v4.1 Flash and 98% with a local model on a 16 GB GPU: [Benchmark](docs/benchmark.md).
 - **It checks its own work.** The agent runs your tests, build and type checks after it edits, and for anything with a UI it can open the result in its own browser and click through it. You watch the same view and can take over any time.
 - **More than code.** The same agent searches the web, reads YouTube transcripts, drives a browser you can take over, generates images and music, speaks with TTS and writes PDFs, all inline in the chat.
 - **A worker for your main agent.** Claude Code, Codex or Cursor can hand Voidcast a task through the [local control API](docs/control-api.md) and read the result: cheap bulk work, or tools your main agent lacks.
