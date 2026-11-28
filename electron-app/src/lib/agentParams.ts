@@ -43,7 +43,7 @@ export interface ChatWithToolsCommonParams {
   maxToolRounds?: number
   /** Model context window in tokens; sets when old tool results start being cleared. */
   contextMaxTokens?: number
-  /** Per-round debug log sink (Options → Tools → AGENT_DEBUG_LOG). */
+  /** Per-round debug log sink (VOIDCAST_AGENT_DEBUG=1). */
   onDebugEvent?: (event: AgentLoopDebugEvent) => void
   ttsBaseUrl: string
   signal?: AbortSignal

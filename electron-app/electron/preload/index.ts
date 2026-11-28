@@ -442,6 +442,8 @@ contextBridge.exposeInMainWorld('voidcast', {
     ipcRenderer.invoke('voidcast:coding-read-file', payload) as Promise<
       { ok: true; content: string; lineEndings: 'crlf' | 'lf' } | { ok: false; error?: string }
     >,
+  /** True when the app was started with VOIDCAST_AGENT_DEBUG=1. */
+  agentDebugEnabled: () => ipcRenderer.sendSync('voidcast:agent-debug-enabled-sync') as boolean,
   agentDebugAppend: (payload: { file: string; lines: string[] }) =>
     ipcRenderer.invoke('voidcast:agent-debug-append', payload) as Promise<
       { ok: true; path: string } | { ok: false; error?: string }

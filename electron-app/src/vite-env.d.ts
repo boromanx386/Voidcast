@@ -388,7 +388,9 @@ interface VoidcastBridge {
     permanent?: boolean
   }) => Promise<{ ok: true } | { ok: false; error?: string }>
 
-  /** Append JSONL lines to ~/.voidcast/agent-debug/<file> (Options → Tools → AGENT_DEBUG_LOG). */
+  /** True when the app was started with VOIDCAST_AGENT_DEBUG=1. */
+  agentDebugEnabled?: () => boolean
+  /** Append JSONL lines to ~/.voidcast/agent-debug/<file> (only with VOIDCAST_AGENT_DEBUG=1). */
   agentDebugAppend?: (payload: {
     file: string
     lines: string[]

@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- **Agent debug log**: Options → Tools → `AGENT_DEBUG_LOG` (off by default) writes every agent round to `~/.voidcast/agent-debug/<chat>.jsonl` — tool calls with their arguments, result sizes and the first 300 characters the model saw, which old results were cleared from context and in which round, and token usage. The saved chat keeps only reply text, so this is the way to see what the model had in front of it when it went wrong.
+- **Agent debug log** (development aid, no switch in Options): starting the app with `VOIDCAST_AGENT_DEBUG=1` writes every agent round to `~/.voidcast/agent-debug/<chat>.jsonl` — tool calls with their arguments, result sizes and the first 300 characters the model saw, which old results were cleared from context and in which round, and token usage. The saved chat keeps only reply text, so this is the way to see what the model had in front of it when it went wrong.
 
 ### Changed
 

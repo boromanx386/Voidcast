@@ -1437,11 +1437,19 @@ ipcMain.handle(
   },
 )
 
-// Opt-in per-round agent log. Lives outside the project so the agent under test never sees it.
+// Per-round agent log for development, on only with VOIDCAST_AGENT_DEBUG=1: tool results can
+// hold secrets from the user's files. Lives outside the project so the agent never sees it.
 const AGENT_DEBUG_DIR = path.join(os.homedir(), '.voidcast', 'agent-debug')
+const AGENT_DEBUG_ENABLED = /^(1|true|yes|on)$/i.test(
+  process.env.VOIDCAST_AGENT_DEBUG?.trim() ?? '',
+)
+ipcMain.on('voidcast:agent-debug-enabled-sync', (event) => {
+  event.returnValue = AGENT_DEBUG_ENABLED
+})
 ipcMain.handle(
   'voidcast:agent-debug-append',
   async (_evt, payload: { file?: unknown; lines?: unknown }) => {
+    if (!AGENT_DEBUG_ENABLED) return { ok: false as const, error: 'agent debug log is off' }
     const file = typeof payload?.file === 'string' ? payload.file : ''
     const lines = Array.isArray(payload?.lines)
       ? payload.lines.filter((l): l is string => typeof l === 'string')

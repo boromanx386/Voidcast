@@ -293,7 +293,7 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
   injectWorkingSet?: (unclearedPaths: string[]) => string
   /** Called when the agent requests to escalate into Plan mode (enter_plan_mode tool). The orchestrator flips the composer to Plan mode and re-sends as a plan turn. */
   onEscalateToPlan?: (ctx: { messages: TMessage[] }) => void
-  /** Optional per-round debug log (Options → Tools → AGENT_DEBUG_LOG). Must not throw. */
+  /** Optional per-round debug log (VOIDCAST_AGENT_DEBUG=1). Must not throw. */
   onDebugEvent?: (event: AgentLoopDebugEvent) => void
 }
 

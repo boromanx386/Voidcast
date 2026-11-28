@@ -8,7 +8,8 @@ export function agentDebugFileName(chatKey: string): string {
 
 /**
  * Buffers loop events and appends them to ~/.voidcast/agent-debug/ once per round,
- * in order. Returns undefined outside Electron, so callers can pass it straight through.
+ * in order. A development aid: returns undefined unless the app was started with
+ * VOIDCAST_AGENT_DEBUG=1, so callers can pass it straight through.
  */
 export function createAgentDebugSink(meta: {
   chatKey: string
@@ -16,8 +17,9 @@ export function createAgentDebugSink(meta: {
   agentMode?: string
   projectPath?: string
 }): ((event: AgentLoopDebugEvent) => void) | undefined {
-  const append = typeof window !== 'undefined' ? window.voidcast?.agentDebugAppend : undefined
-  if (!append) return undefined
+  const vc = typeof window !== 'undefined' ? window.voidcast : undefined
+  const append = vc?.agentDebugAppend
+  if (!append || !vc?.agentDebugEnabled?.()) return undefined
   const file = agentDebugFileName(meta.chatKey)
   let pending: string[] = [
     JSON.stringify({ t: 'turn-start', at: new Date().toISOString(), ...meta }),

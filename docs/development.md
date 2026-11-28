@@ -39,6 +39,18 @@ npm run dev
 
 Vite starts Electron with hot reload. Electron launches the Python tools server on `http://127.0.0.1:8765` and gives it the desktop session credential.
 
+### Agent debug log
+
+Start the app with `VOIDCAST_AGENT_DEBUG=1` in its environment (on Windows: `set VOIDCAST_AGENT_DEBUG=1` before `npm run dev`) and every main-agent turn appends one JSON line per event to `~/.voidcast/agent-debug/<chat>.jsonl`, outside the project so the agent never sees it. There is no switch in Options. A turn opens with a `turn-start` line (model, agent mode, project), then:
+
+- `round` — one model call: prompt, cached and completion tokens, reply and thinking length, the tools it called.
+- `tool` — one tool result: arguments (first 500 characters, plus `argsChars`, their full length), full and LLM-side result length, and the first 300 characters the model saw.
+- `cleared` — an old tool result was replaced by a placeholder to save context, with the round it came from and the prompt size (`promptTokens`) that triggered it.
+- `working-set` — the cached copy of files read this turn was put in context; `unchanged: true` when it matched the copy already there and nothing was added.
+- `image-stripped`, `reprompt` (`tool-required`, `budget-warning`, `budget-exhausted`).
+
+It answers what the model had in front of it at a given round, which the saved chat (reply text only) cannot. Tool results can contain secrets from your files. Nested workers and the explore sub-agent are not logged.
+
 ### Lint & format
 
 From `electron-app/`:

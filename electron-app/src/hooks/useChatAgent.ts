@@ -1326,14 +1326,12 @@ export function useChatAgent(deps: UseChatAgentDeps) {
             },
           }
           const cloudCfg = resolveCloudLlmChatConfig(turnSettings)
-          const onDebugEvent = turnSettings.agentDebugLog
-            ? createAgentDebugSink({
-                chatKey: keyOf(),
-                model: cloudCfg ? cloudCfg.model : `ollama:${turnSettings.ollamaModel}`,
-                agentMode: turnAgentMode,
-                projectPath: turnCodingProjectPath || undefined,
-              })
-            : undefined
+          const onDebugEvent = createAgentDebugSink({
+            chatKey: keyOf(),
+            model: cloudCfg ? cloudCfg.model : `ollama:${turnSettings.ollamaModel}`,
+            agentMode: turnAgentMode,
+            projectPath: turnCodingProjectPath || undefined,
+          })
           const out = cloudCfg
             ? await runOpenRouterChatWithTools({
                 baseUrl: cloudCfg.baseUrl,
