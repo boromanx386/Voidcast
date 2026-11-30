@@ -125,6 +125,8 @@ type Usage = {
 type Session = {
   key: string
   model: string
+  /** output_config.effort the process started with; the SDK cannot change it later. */
+  effort: string | undefined
   toolsSig: string
   /** messages.length of the last request this session answered. */
   seenLen: number
@@ -397,6 +399,7 @@ async function startSession(key: string, body: Json, messages: Msg[]): Promise<S
   const s = {
     key,
     model,
+    effort,
     toolsSig: sha(tools),
     seenLen: messages.length,
     input: new InputQueue<unknown>(),
@@ -555,8 +558,11 @@ async function handleMessages(body: Json, res: http.ServerResponse) {
   evictIdle()
   let s = sessions.get(key)
   const model = String(body.model || 'sonnet').replace(/^anthropic\//, '')
-  // The SDK fixes the model per process: switching models in Voidcast mid-chat needs a new one.
-  if (s && (s.closed || s.toolsSig !== toolsSig || s.model !== model)) {
+  // The SDK fixes model and effort per process: changing either mid-chat needs a new one.
+  if (
+    s &&
+    (s.closed || s.toolsSig !== toolsSig || s.model !== model || s.effort !== effortOf(body))
+  ) {
     closeSession(s)
     s = undefined
   }
