@@ -445,7 +445,7 @@ async function startSession(key: string, body: Json, messages: Msg[]): Promise<S
 
   const sys = systemText(body.system)
   const note =
-    'You are running inside Voidcast, a desktop agent app. Use only the tools Voidcast provides; the Claude Code tools described above are not available.'
+    'You are running inside Voidcast, a desktop agent app. Use only the tools Voidcast provides.'
   const workDir = path.join(sdkRoot(), 'work')
   mkdirSync(workDir, { recursive: true })
   const env: Record<string, string | undefined> = {
@@ -480,11 +480,9 @@ async function startSession(key: string, body: Json, messages: Msg[]): Promise<S
       allowedTools: tools.map((t) => `${MCP_PREFIX}${t.name}`),
       // Only Voidcast's tools exist, all allowed above; anything else is refused without asking.
       permissionMode: 'dontAsk',
-      systemPrompt: {
-        type: 'preset',
-        preset: 'claude_code',
-        append: [note, sys].filter(Boolean).join('\n\n'),
-      },
+      // Voidcast's own prompt only, as every other model gets it. The claude_code preset added
+      // ~4.5k tokens describing tools Claude does not have here.
+      systemPrompt: sys || note,
       includePartialMessages: true,
       ...(effort
         ? { effort, thinking: { type: 'adaptive', display: 'summarized' } }
