@@ -43,6 +43,7 @@ import {
   type ControlServerHandle,
 } from './controlServer'
 import { scrapePublicUrlToText } from './scrape'
+import { startClaudeAgentBridge, stopClaudeAgentBridge } from './claudeAgentBridge'
 import { createSecretStore } from './secretStore'
 import { registerBrowserIpc } from './browser/ipc'
 import {
@@ -927,11 +928,13 @@ app.on('will-quit', () => {
   activeCodingProcesses.clear()
   killTrackedToolsServerSync()
   void mcpManager.stopAll()
+  stopClaudeAgentBridge()
   globalShortcut.unregisterAll()
 })
 
 app.whenReady().then(() => {
   void ensureToolsServerRunning()
+  startClaudeAgentBridge()
   void pruneChatAttachments()
   createWindow()
   createTray()
