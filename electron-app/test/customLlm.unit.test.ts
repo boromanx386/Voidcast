@@ -28,10 +28,15 @@ function customConfig(apiStyle: CustomLlmApiStyle, customApiKey = 'sk-test') {
   const cfg = resolveCloudLlmChatConfig({
     ...defaults,
     llmProvider: 'custom',
-    customBaseUrl: 'https://api.example.com/v1/',
-    customApiKey,
-    customModel: 'some-model',
-    customApiStyle: apiStyle,
+    customProviders: [
+      {
+        ...defaults.customProviders[0],
+        baseUrl: 'https://api.example.com/v1/',
+        apiKey: customApiKey,
+        model: 'some-model',
+        apiStyle,
+      },
+    ],
   })
   if (!cfg) throw new Error('no config')
   return cfg
@@ -87,7 +92,11 @@ describe('Custom provider routing', () => {
   it('fails with a clear message before any request when no base URL is set', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
-    const cfg = resolveCloudLlmChatConfig({ ...defaults, llmProvider: 'custom', customModel: 'm' })
+    const cfg = resolveCloudLlmChatConfig({
+      ...defaults,
+      llmProvider: 'custom',
+      customProviders: [{ ...defaults.customProviders[0], model: 'm' }],
+    })
     await expect(
       streamOpenRouterChat({
         baseUrl: cfg!.baseUrl,

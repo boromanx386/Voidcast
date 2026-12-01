@@ -6,7 +6,12 @@ import {
   normalizeOpenRouterModelId,
 } from '@/lib/cloudLlmPresets'
 import { customLlmProxyBaseUrl, nvidiaApiBaseUrl, opencodeGoApiBaseUrl } from '@/lib/platform'
-import type { AppSettings, CustomLlmApiStyle, LlmProvider } from '@/lib/settings'
+import type {
+  AppSettings,
+  CustomLlmApiStyle,
+  CustomProviderProfile,
+  LlmProvider,
+} from '@/lib/settings'
 
 /**
  * One place that knows what each LLM provider is called, where its model lives in settings and
@@ -14,15 +19,33 @@ import type { AppSettings, CustomLlmApiStyle, LlmProvider } from '@/lib/settings
  * its id, so adding a provider touches this file rather than every consumer.
  */
 
-export type LlmModelField =
+/** Settings a provider reads its current model from. */
+export type LlmModelSource = Pick<
+  AppSettings,
   | 'ollamaModel'
   | 'openrouterModel'
   | 'nvidiaModel'
   | 'deepseekModel'
-  | 'customModel'
   | 'opencodeGoModel'
+  | 'customProviders'
+  | 'activeCustomProviderId'
+>
 
-export type LlmModelFields = Pick<AppSettings, LlmModelField>
+export type CustomProvidersSlice = {
+  customProviders?: CustomProviderProfile[]
+  activeCustomProviderId?: string
+}
+
+/**
+ * The Custom endpoint as flat fields. Narrow request slices (sub-agent keys, compression,
+ * memory extraction) carry the active profile in this shape.
+ */
+export type CustomEndpointFields = {
+  customBaseUrl: string
+  customApiKey: string
+  customModel: string
+  customApiStyle: CustomLlmApiStyle
+}
 
 export type LlmProviderDescriptor = {
   id: LlmProvider
@@ -31,10 +54,16 @@ export type LlmProviderDescriptor = {
   cloud: boolean
   /** False for Custom: a local server often takes no key at all. */
   requiresApiKey: boolean
-  modelField: LlmModelField
+  /** Model id as stored, for display and context lookup. */
+  currentModel(settings: LlmModelSource): string
+  /**
+   * The part of a pin after `<provider>:`. Equal to the model except for Custom, where it is
+   * `<profileId>:<model>` so the same model on two endpoints gets two pins.
+   */
+  currentModelRef(settings: LlmModelSource): string
   normalizeModel(raw: string): string
-  /** Settings with this provider active and `model` selected. */
-  selectModel(settings: AppSettings, model: string): AppSettings
+  /** Settings with this provider active and `modelRef` (see currentModelRef) selected. */
+  selectModel(settings: AppSettings, modelRef: string): AppSettings
   /** Null for providers that do not use the cloud path (Ollama). */
   chatConfig(settings: CloudLlmSettingsSlice, modelOverride?: string): CloudLlmChatConfig | null
 }
@@ -49,12 +78,101 @@ export function customLlmRoute(settings: {
   }
 }
 
-function plainSelect(id: LlmProvider, field: LlmModelField) {
-  return (settings: AppSettings, model: string): AppSettings => ({
+// ── Custom profiles ─────────────────────────────────────────────────────
+
+/** The profile Custom requests go to; null only for settings that skipped normalization. */
+export function activeCustomProvider(settings: CustomProvidersSlice): CustomProviderProfile | null {
+  const list = settings.customProviders ?? []
+  return list.find((p) => p.id === settings.activeCustomProviderId) ?? list[0] ?? null
+}
+
+export function customEndpointFields(
+  profile: CustomProviderProfile | null | undefined,
+): CustomEndpointFields {
+  return {
+    customBaseUrl: profile?.baseUrl ?? '',
+    customApiKey: profile?.apiKey ?? '',
+    customModel: profile?.model ?? '',
+    customApiStyle: profile?.apiStyle ?? 'chat-completions',
+  }
+}
+
+/** Flat fields of the active profile, for the narrow request slices. */
+export function activeCustomEndpointFields(settings: CustomProvidersSlice): CustomEndpointFields {
+  return customEndpointFields(activeCustomProvider(settings))
+}
+
+/**
+ * Whole settings carry profiles; the narrow slices built for side requests carry flat fields.
+ * Both reach chatConfig, so it reads whichever is present.
+ */
+function customEndpointOf(settings: CloudLlmSettingsSlice): Partial<CustomEndpointFields> {
+  return Array.isArray(settings.customProviders) ? activeCustomEndpointFields(settings) : settings
+}
+
+// Mirrors CUSTOM_PROVIDER_LEGACY_ID; settings.ts imports this module, so it cannot import back.
+const LEGACY_ID = 'default'
+
+export function customModelRef(profileId: string, model: string): string {
+  return `${profileId}:${model}`
+}
+
+/**
+ * Splits a Custom model ref (`<profileId>:<model>`). Refs saved before profiles existed hold only
+ * the model (which may itself contain ':', e.g. `qwen:7b`); when the prefix names no profile, the
+ * whole ref is the model on the legacy profile, or the active one if that is gone.
+ */
+export function resolveCustomModelRef(
+  settings: CustomProvidersSlice,
+  ref: string,
+): { profile: CustomProviderProfile; model: string } | null {
+  const id = ref.trim()
+  if (!id) return null
+  const list = settings.customProviders ?? []
+  const colon = id.indexOf(':')
+  if (colon > 0) {
+    const profile = list.find((p) => p.id === id.slice(0, colon))
+    const model = id.slice(colon + 1).trim()
+    if (profile && model) return { profile, model }
+  }
+  const fallback = list.find((p) => p.id === LEGACY_ID) ?? activeCustomProvider(settings)
+  return fallback ? { profile: fallback, model: id } : null
+}
+
+export function updateCustomProvider(
+  settings: AppSettings,
+  id: string,
+  patch: Partial<Omit<CustomProviderProfile, 'id'>>,
+): AppSettings {
+  return {
     ...settings,
-    llmProvider: id,
-    [field]: model,
-  })
+    customProviders: settings.customProviders.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+  }
+}
+
+// ── Registry ────────────────────────────────────────────────────────────
+
+type BuiltinModelField =
+  'ollamaModel' | 'openrouterModel' | 'nvidiaModel' | 'deepseekModel' | 'opencodeGoModel'
+
+function fieldModel(field: BuiltinModelField) {
+  return {
+    currentModel: (s: LlmModelSource) => s[field],
+    currentModelRef: (s: LlmModelSource) => s[field],
+    selectModel: (settings: AppSettings, model: string): AppSettings => ({
+      ...settings,
+      llmProvider: PROVIDER_OF_FIELD[field],
+      [field]: model,
+    }),
+  }
+}
+
+const PROVIDER_OF_FIELD: Record<BuiltinModelField, LlmProvider> = {
+  ollamaModel: 'ollama',
+  openrouterModel: 'openrouter',
+  nvidiaModel: 'nvidia',
+  deepseekModel: 'deepseek',
+  opencodeGoModel: 'opencode-go',
 }
 
 const trim = (raw: string) => raw.trim()
@@ -65,9 +183,8 @@ const PROVIDERS: readonly LlmProviderDescriptor[] = [
     label: 'Ollama',
     cloud: false,
     requiresApiKey: false,
-    modelField: 'ollamaModel',
+    ...fieldModel('ollamaModel'),
     normalizeModel: trim,
-    selectModel: plainSelect('ollama', 'ollamaModel'),
     chatConfig: () => null,
   },
   {
@@ -75,7 +192,7 @@ const PROVIDERS: readonly LlmProviderDescriptor[] = [
     label: 'OpenRouter',
     cloud: true,
     requiresApiKey: true,
-    modelField: 'openrouterModel',
+    ...fieldModel('openrouterModel'),
     normalizeModel: normalizeOpenRouterModelId,
     selectModel: (settings, model) => ({
       ...settings,
@@ -95,9 +212,8 @@ const PROVIDERS: readonly LlmProviderDescriptor[] = [
     label: 'NVIDIA',
     cloud: true,
     requiresApiKey: true,
-    modelField: 'nvidiaModel',
+    ...fieldModel('nvidiaModel'),
     normalizeModel: normalizeNvidiaModelId,
-    selectModel: plainSelect('nvidia', 'nvidiaModel'),
     chatConfig: (s, modelOverride) => ({
       baseUrl: nvidiaApiBaseUrl(s.nvidiaBaseUrl, s.ttsBaseUrl),
       apiKey: s.nvidiaApiKey || '',
@@ -109,9 +225,8 @@ const PROVIDERS: readonly LlmProviderDescriptor[] = [
     label: 'DeepSeek',
     cloud: true,
     requiresApiKey: true,
-    modelField: 'deepseekModel',
+    ...fieldModel('deepseekModel'),
     normalizeModel: normalizeDeepSeekModelId,
-    selectModel: plainSelect('deepseek', 'deepseekModel'),
     chatConfig: (s, modelOverride) => ({
       baseUrl: s.deepseekBaseUrl || '',
       apiKey: s.deepseekApiKey || '',
@@ -124,9 +239,8 @@ const PROVIDERS: readonly LlmProviderDescriptor[] = [
     label: 'OpenCode Go',
     cloud: true,
     requiresApiKey: true,
-    modelField: 'opencodeGoModel',
+    ...fieldModel('opencodeGoModel'),
     normalizeModel: normalizeOpenCodeGoModelId,
-    selectModel: plainSelect('opencode-go', 'opencodeGoModel'),
     chatConfig: (s, modelOverride) => ({
       // Upstream has no CORS; always use the local tools reverse proxy (desktop + LAN).
       baseUrl: opencodeGoApiBaseUrl(s.ttsBaseUrl),
@@ -140,16 +254,31 @@ const PROVIDERS: readonly LlmProviderDescriptor[] = [
     label: 'Custom',
     cloud: true,
     requiresApiKey: false,
-    modelField: 'customModel',
+    currentModel: (s) => activeCustomProvider(s)?.model ?? '',
+    currentModelRef: (s) => {
+      const p = activeCustomProvider(s)
+      return p?.model ? customModelRef(p.id, p.model) : ''
+    },
     normalizeModel: trim,
-    selectModel: plainSelect('custom', 'customModel'),
-    chatConfig: (s, modelOverride) => ({
-      baseUrl: customLlmProxyBaseUrl(s.ttsBaseUrl),
-      apiKey: s.customApiKey || '',
-      model: modelOverride || s.customModel || '',
-      thinkLevel: s.llmThinkLevel,
-      custom: customLlmRoute(s),
-    }),
+    selectModel: (settings, modelRef) => {
+      const resolved = resolveCustomModelRef(settings, modelRef)
+      if (!resolved) return settings
+      return {
+        ...updateCustomProvider(settings, resolved.profile.id, { model: resolved.model }),
+        llmProvider: 'custom',
+        activeCustomProviderId: resolved.profile.id,
+      }
+    },
+    chatConfig: (s, modelOverride) => {
+      const endpoint = customEndpointOf(s)
+      return {
+        baseUrl: customLlmProxyBaseUrl(s.ttsBaseUrl),
+        apiKey: endpoint.customApiKey || '',
+        model: modelOverride || endpoint.customModel || '',
+        thinkLevel: s.llmThinkLevel,
+        custom: customLlmRoute(endpoint),
+      }
+    },
   },
 ]
 
@@ -171,7 +300,6 @@ export function getLlmProvider(id: string | null | undefined): LlmProviderDescri
 }
 
 /** Raw model id stored for `provider`, or '' when the provider is unknown. */
-export function llmProviderModel(settings: LlmModelFields, provider: string): string {
-  const p = getLlmProvider(provider)
-  return p ? settings[p.modelField] : ''
+export function llmProviderModel(settings: LlmModelSource, provider: string): string {
+  return getLlmProvider(provider)?.currentModel(settings) ?? ''
 }

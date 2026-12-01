@@ -25,7 +25,7 @@ These providers store their API keys/URLs here (keys are local to this device):
 | Key                                      | Provider                         |
 | ---------------------------------------- | -------------------------------- |
 | `openrouterApiKey` / `openrouterBaseUrl` | OpenRouter                       |
-| `customApiKey` / `customBaseUrl`         | Custom (key optional)            |
+| `customProviders[].apiKey` / `.baseUrl`  | Custom (key optional)            |
 | `deepseekApiKey` / `deepseekBaseUrl`     | DeepSeek                         |
 | `nvidiaApiKey` / `nvidiaBaseUrl`         | NVIDIA                           |
 | `opencodeGoApiKey` / `opencodeGoBaseUrl` | OpenCode Go                      |
@@ -56,7 +56,7 @@ These providers store their API keys/URLs here (keys are local to this device):
 | OpenRouter      | `openrouterBaseUrl`, `openrouterModel`, `openrouterProviderOnly` (provider.only lock, no fallbacks), `openrouterProviderByModel` (per-model provider slug map; empty = default routing) |
 | NVIDIA          | `nvidiaBaseUrl`, `nvidiaModel`                                                                                                                                                          |
 | DeepSeek        | `deepseekBaseUrl`, `deepseekModel`                                                                                                                                                      |
-| Custom          | `customBaseUrl` (empty), `customModel` (empty), `customApiStyle` (`'chat-completions'` \| `'responses'` \| `'messages'`), `customContextTokens` (`128000`)                         |
+| Custom          | `customProviders` (profiles: `id`, `name`, `baseUrl`, `apiKey`, `model`, `apiStyle` (`'chat-completions'` \| `'responses'` \| `'messages'`), `contextTokens` (`128000`)), `activeCustomProviderId` (`'default'`) |
 | OpenCode Go     | `opencodeGoModel`; `opencodeGoBaseUrl` is unused (upstream is `OPENCODE_GO_BASE_URL`)                                                                                                                |
 
 ---

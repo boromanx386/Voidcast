@@ -1,7 +1,17 @@
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { NumericSettingInput } from '@/components/options/NumericSettingInput'
 import { customLlmRoute, fetchCustomLlmModels } from '@/lib/cloudLlm'
-import type { AppSettings, CustomLlmApiStyle } from '@/lib/settings'
+import {
+  activeCustomEndpointFields,
+  activeCustomProvider,
+  updateCustomProvider,
+} from '@/lib/llmProviders'
+import {
+  CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS,
+  type AppSettings,
+  type CustomLlmApiStyle,
+  type CustomProviderProfile,
+} from '@/lib/settings'
 
 const STYLE_OPTIONS: Array<{ value: CustomLlmApiStyle; label: string; path: string }> = [
   { value: 'chat-completions', label: 'OpenAI Chat Completions', path: '/chat/completions' },
@@ -24,20 +34,32 @@ type Props = {
   pinButton?: ReactNode
 }
 
-/** Options → Agent fields for the Custom provider: endpoint, wire format, key, model, context. */
+/**
+ * Options → Agent fields for the Custom provider: endpoint, wire format, key, model, context.
+ * Edits the active profile.
+ */
 export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: Props) {
   const [models, setModels] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState('')
-  const style = STYLE_OPTIONS.find((o) => o.value === settings.customApiStyle) ?? STYLE_OPTIONS[0]
+  const profile = activeCustomProvider(settings)
+  const endpoint = activeCustomEndpointFields(settings)
+  const style = STYLE_OPTIONS.find((o) => o.value === endpoint.customApiStyle) ?? STYLE_OPTIONS[0]
+
+  // Resolved inside the updater so a rename of the active profile in between cannot misdirect it.
+  const patchProfile = (patch: Partial<Omit<CustomProviderProfile, 'id'>>) =>
+    setSettings((s) => {
+      const active = activeCustomProvider(s)
+      return active ? updateCustomProvider(s, active.id, patch) : s
+    })
 
   const loadModels = async () => {
     setLoading(true)
     setLoadError('')
     try {
       const ids = await fetchCustomLlmModels({
-        route: customLlmRoute(settings),
-        apiKey: settings.customApiKey,
+        route: customLlmRoute(endpoint),
+        apiKey: endpoint.customApiKey,
         ttsBaseUrl: settings.ttsBaseUrl,
       })
       setModels(ids)
@@ -59,9 +81,7 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
         <select
           className="form-select"
           value={style.value}
-          onChange={(e) =>
-            setSettings((s) => ({ ...s, customApiStyle: e.target.value as CustomLlmApiStyle }))
-          }
+          onChange={(e) => patchProfile({ apiStyle: e.target.value as CustomLlmApiStyle })}
         >
           {STYLE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
@@ -81,8 +101,8 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
         </label>
         <input
           className="cyber-input"
-          value={settings.customBaseUrl}
-          onChange={(e) => setSettings((s) => ({ ...s, customBaseUrl: e.target.value }))}
+          value={endpoint.customBaseUrl}
+          onChange={(e) => patchProfile({ baseUrl: e.target.value })}
           placeholder={BASE_URL_EXAMPLES[style.value]}
         />
         <p className="text-xs text-void-dim mt-1">
@@ -98,8 +118,8 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
         <input
           type="password"
           className="cyber-input"
-          value={settings.customApiKey}
-          onChange={(e) => setSettings((s) => ({ ...s, customApiKey: e.target.value }))}
+          value={endpoint.customApiKey}
+          onChange={(e) => patchProfile({ apiKey: e.target.value })}
           placeholder="Optional — leave empty for local servers"
           autoComplete="off"
         />
@@ -112,8 +132,8 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
         <div className="flex items-center gap-2">
           <input
             className="cyber-input flex-1"
-            value={settings.customModel}
-            onChange={(e) => setSettings((s) => ({ ...s, customModel: e.target.value }))}
+            value={endpoint.customModel}
+            onChange={(e) => patchProfile({ model: e.target.value })}
             placeholder="Model id, e.g. gpt-5.6-sol or qwen3-32b"
             list="custom-llm-models"
           />
@@ -122,7 +142,7 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
             type="button"
             className="cyber-btn text-xs disabled:opacity-40"
             onClick={() => void loadModels()}
-            disabled={loading || !settings.customBaseUrl.trim()}
+            disabled={loading || !endpoint.customBaseUrl.trim()}
           >
             {loading ? 'Loading…' : 'Load models'}
           </button>
@@ -146,8 +166,8 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
         <NumericSettingInput
           min={2048}
           max={10_000_000}
-          value={settings.customContextTokens}
-          onCommit={(customContextTokens) => setSettings((s) => ({ ...s, customContextTokens }))}
+          value={profile?.contextTokens ?? CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS}
+          onCommit={(contextTokens) => patchProfile({ contextTokens })}
         />
         <p className="text-xs text-void-dim mt-1">
           The model&apos;s context window. Voidcast cannot look it up for a custom endpoint, so the

@@ -8,7 +8,7 @@ import {
   type SubAgentProviderId,
 } from '@/lib/cloudLlmPresets'
 import { isLlmProvider } from '@/lib/llmProviders'
-import { normalizePinnedModels } from '@/lib/pinnedModels'
+import { canonicalizeCustomPins, normalizePinnedModels } from '@/lib/pinnedModels'
 import type { AgentChatMode } from '@/types/chat'
 import { normalizeAgentChatMode } from '@/types/chat'
 
@@ -1178,6 +1178,34 @@ export const CUSTOM_LLM_API_STYLES: readonly CustomLlmApiStyle[] = [
 /** Context window assumed for a Custom model: the endpoint is unknown, so the user sets it. */
 export const CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS = 128_000
 
+/**
+ * One user-defined endpoint for the Custom provider (LM Studio, Groq, Anthropic direct, ...).
+ * `id` is a slug without ':' because pins are `custom:<id>:<model>` and split on that colon.
+ */
+export type CustomProviderProfile = {
+  id: string
+  name: string
+  baseUrl: string
+  /** Optional: local servers usually run without a key. Stored in the OS-encrypted store. */
+  apiKey: string
+  model: string
+  apiStyle: CustomLlmApiStyle
+  contextTokens: number
+}
+
+/** Id given to the single Custom endpoint of settings saved before profiles existed. */
+export const CUSTOM_PROVIDER_LEGACY_ID = 'default'
+
+const BLANK_CUSTOM_PROVIDER: CustomProviderProfile = {
+  id: CUSTOM_PROVIDER_LEGACY_ID,
+  name: 'Custom',
+  baseUrl: '',
+  apiKey: '',
+  model: '',
+  apiStyle: 'chat-completions',
+  contextTokens: CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS,
+}
+
 /** Ollama `think` request + UI: off sends `think: false`; on = `true`; low/medium/high for GPT-OSS. */
 export type LlmThinkLevel = 'off' | 'low' | 'medium' | 'high' | 'on'
 
@@ -1503,15 +1531,13 @@ export type AppSettings = {
   deepseekApiKey: string
   deepseekModel: string
   /**
-   * Custom provider: any server speaking one of the three wire formats (OpenAI direct,
+   * Custom provider endpoints: any server speaking one of the three wire formats (OpenAI direct,
    * Anthropic direct, LM Studio, vLLM, llama.cpp, Groq, ...). Replaced the OpenAI provider.
+   * Never empty after normalization.
    */
-  customBaseUrl: string
-  /** Optional: local servers usually run without a key. */
-  customApiKey: string
-  customModel: string
-  customApiStyle: CustomLlmApiStyle
-  customContextTokens: number
+  customProviders: CustomProviderProfile[]
+  /** Profile used while `llmProvider` is 'custom'. */
+  activeCustomProviderId: string
   /** OpenCode Go (https://opencode.ai/zen/go/v1) — OpenAI-compatible chat models. */
   opencodeGoBaseUrl: string
   opencodeGoApiKey: string
@@ -1697,7 +1723,6 @@ const AGENT_HIDDEN_SETTINGS_FIELDS = [
   'openrouterApiKey',
   'nvidiaApiKey',
   'deepseekApiKey',
-  'customApiKey',
   'opencodeGoApiKey',
   'runwareApiKey',
 ] as const
@@ -1706,7 +1731,7 @@ const AGENT_HIDDEN_SETTINGS_FIELDS = [
  * Secret fields an older version stored. They are still read so normalizeLlm can move them
  * to their new field, and still stripped from localStorage, but never written back.
  */
-const LEGACY_SECRET_FIELDS = ['openaiApiKey'] as const
+const LEGACY_SECRET_FIELDS = ['openaiApiKey', 'customApiKey'] as const
 
 // The shipped default before the harness core existed. Saved settings still holding this
 // exact text are moved to the new default; edited prompts are left alone.
@@ -1741,11 +1766,8 @@ export const defaults: AppSettings = {
   deepseekBaseUrl: 'https://api.deepseek.com',
   deepseekApiKey: '',
   deepseekModel: 'deepseek-v4-pro',
-  customBaseUrl: '',
-  customApiKey: '',
-  customModel: '',
-  customApiStyle: 'chat-completions',
-  customContextTokens: CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS,
+  customProviders: [BLANK_CUSTOM_PROVIDER],
+  activeCustomProviderId: CUSTOM_PROVIDER_LEGACY_ID,
   opencodeGoBaseUrl: 'https://opencode.ai/zen/go/v1',
   opencodeGoApiKey: '',
   opencodeGoModel: 'deepseek-v4-pro',
@@ -2116,43 +2138,123 @@ function trimmedString(v: unknown): string {
   return typeof v === 'string' ? v.trim() : ''
 }
 
-/**
- * Custom provider fields. A settings file from before Custom existed still holds the OpenAI
- * provider's base URL, key and model; Custom is a superset of it, so those carry over and an
- * OpenAI user keeps working without touching Options.
- */
-function normalizeCustomLlm(
-  s: AppSettings,
-): Pick<
-  AppSettings,
-  'customBaseUrl' | 'customApiKey' | 'customModel' | 'customApiStyle' | 'customContextTokens'
-> {
-  const legacy = s as AppSettings & LegacyOpenAiSettings
-  const legacyKey = trimmedString(legacy.openaiApiKey)
-  const wasOpenAi = (s.llmProvider as string) === 'openai' || Boolean(legacyKey)
-  const fromOpenAi = wasOpenAi && !trimmedString(s.customBaseUrl)
-
-  const customBaseUrl = fromOpenAi
-    ? trimmedString(legacy.openaiBaseUrl) || 'https://api.openai.com/v1'
-    : trimmedString(s.customBaseUrl)
-  const customApiKey = trimmedString(s.customApiKey) || (fromOpenAi ? legacyKey : '')
-  const legacyModel = trimmedString(legacy.openaiModel).replace(/^openai\//, '')
-  const customModel = trimmedString(s.customModel) || (fromOpenAi ? legacyModel : '')
-  const customApiStyle = CUSTOM_LLM_API_STYLES.includes(s.customApiStyle)
-    ? s.customApiStyle
-    : defaults.customApiStyle
-  const ctx = Number(s.customContextTokens)
-  const customContextTokens = Number.isFinite(ctx)
-    ? clamp(Math.round(ctx), 2048, 10_000_000)
-    : defaults.customContextTokens
-  return { customBaseUrl, customApiKey, customModel, customApiStyle, customContextTokens }
+type LegacyCustomSettings = {
+  customBaseUrl?: unknown
+  customApiKey?: unknown
+  customModel?: unknown
+  customApiStyle?: unknown
+  customContextTokens?: unknown
 }
 
-function removeLegacyOpenAiSettings(s: AppSettings): AppSettings {
-  const out = { ...s } as AppSettings & LegacyOpenAiSettings
+const LEGACY_CUSTOM_FIELDS = [
+  'customBaseUrl',
+  'customApiKey',
+  'customModel',
+  'customApiStyle',
+  'customContextTokens',
+] as const
+
+function normalizeCustomApiStyle(v: unknown): CustomLlmApiStyle {
+  return CUSTOM_LLM_API_STYLES.includes(v as CustomLlmApiStyle)
+    ? (v as CustomLlmApiStyle)
+    : 'chat-completions'
+}
+
+function normalizeCustomContextTokens(v: unknown): number {
+  const n = Number(v)
+  return Number.isFinite(n)
+    ? clamp(Math.round(n), 2048, 10_000_000)
+    : CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS
+}
+
+/** Lowercase slug for a profile id; never contains ':' (see CustomProviderProfile). */
+export function customProviderSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
+ * The profile a settings file from before profiles existed describes with its flat `custom*`
+ * fields. A file from before Custom existed still holds the OpenAI provider's base URL, key and
+ * model; Custom is a superset of it, so those carry over and an OpenAI user keeps working.
+ */
+function legacyCustomProvider(s: AppSettings): CustomProviderProfile {
+  const flat = s as AppSettings & LegacyCustomSettings & LegacyOpenAiSettings
+  const legacyKey = trimmedString(flat.openaiApiKey)
+  const wasOpenAi = (s.llmProvider as string) === 'openai' || Boolean(legacyKey)
+  const fromOpenAi = wasOpenAi && !trimmedString(flat.customBaseUrl)
+  const legacyModel = trimmedString(flat.openaiModel).replace(/^openai\//, '')
+  return {
+    id: CUSTOM_PROVIDER_LEGACY_ID,
+    name: 'Custom',
+    baseUrl: fromOpenAi
+      ? trimmedString(flat.openaiBaseUrl) || 'https://api.openai.com/v1'
+      : trimmedString(flat.customBaseUrl),
+    apiKey: trimmedString(flat.customApiKey) || (fromOpenAi ? legacyKey : ''),
+    model: trimmedString(flat.customModel) || (fromOpenAi ? legacyModel : ''),
+    apiStyle: normalizeCustomApiStyle(flat.customApiStyle),
+    contextTokens: normalizeCustomContextTokens(flat.customContextTokens),
+  }
+}
+
+function normalizeCustomProviders(
+  s: AppSettings,
+): Pick<AppSettings, 'customProviders' | 'activeCustomProviderId'> {
+  const customProviders: CustomProviderProfile[] = []
+  const seen = new Set<string>()
+  const rawList: unknown[] = Array.isArray(s.customProviders) ? s.customProviders : []
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== 'object') continue
+    const e = entry as Partial<Record<keyof CustomProviderProfile, unknown>>
+    const name = trimmedString(e.name)
+    const base = customProviderSlug(trimmedString(e.id) || name) || 'provider'
+    let id = base
+    for (let n = 2; seen.has(id); n++) id = `${base}-${n}`
+    seen.add(id)
+    customProviders.push({
+      id,
+      name: name || id,
+      baseUrl: trimmedString(e.baseUrl),
+      apiKey: trimmedString(e.apiKey),
+      model: trimmedString(e.model),
+      apiStyle: normalizeCustomApiStyle(e.apiStyle),
+      contextTokens: normalizeCustomContextTokens(e.contextTokens),
+    })
+  }
+  // Saves from before profiles still hold the flat fields (or the OpenAI provider's), and their
+  // list is the blank default merged in on load; the old endpoint replaces it. Normalization
+  // drops the flat fields, so this runs once. A configured profile is never overwritten.
+  const flat = s as AppSettings & LegacyCustomSettings & LegacyOpenAiSettings
+  const hasLegacyEndpoint =
+    LEGACY_CUSTOM_FIELDS.some((k) => flat[k] !== undefined) ||
+    flat.openaiApiKey !== undefined ||
+    flat.openaiBaseUrl !== undefined ||
+    flat.openaiModel !== undefined ||
+    (s.llmProvider as string) === 'openai'
+  const configured = customProviders.some((p) => p.baseUrl || p.model)
+  if (hasLegacyEndpoint && !configured) {
+    customProviders.splice(0, customProviders.length, legacyCustomProvider(s))
+  }
+  // The Custom provider always has a target.
+  if (customProviders.length === 0) customProviders.push({ ...BLANK_CUSTOM_PROVIDER })
+  const active = trimmedString(s.activeCustomProviderId)
+  return {
+    customProviders,
+    activeCustomProviderId: customProviders.some((p) => p.id === active)
+      ? active
+      : customProviders[0].id,
+  }
+}
+
+function removeLegacyLlmSettings(s: AppSettings): AppSettings {
+  const out = { ...s } as AppSettings & LegacyOpenAiSettings & LegacyCustomSettings
   delete out.openaiBaseUrl
   delete out.openaiApiKey
   delete out.openaiModel
+  for (const k of LEGACY_CUSTOM_FIELDS) delete out[k]
   return out
 }
 
@@ -2184,7 +2286,11 @@ function normalizeLlm(s: AppSettings): AppSettings {
     openrouterProviderByModel[openrouterModel] = legacyProviderOnly
   }
   const openrouterProviderOnly = openrouterProviderByModel[openrouterModel] ?? ''
-  const pinnedModels = normalizePinnedModels(s.pinnedModels, defaults.pinnedModels)
+  const custom = normalizeCustomProviders(s)
+  const pinnedModels = canonicalizeCustomPins(
+    normalizePinnedModels(s.pinnedModels, defaults.pinnedModels),
+    custom,
+  )
   const nvidiaBaseUrl =
     typeof s.nvidiaBaseUrl === 'string' && s.nvidiaBaseUrl.trim()
       ? s.nvidiaBaseUrl.trim()
@@ -2205,7 +2311,6 @@ function normalizeLlm(s: AppSettings): AppSettings {
       ? s.deepseekModel.trim()
       : defaults.deepseekModel,
   )
-  const custom = normalizeCustomLlm(s)
   const opencodeGoBaseUrl =
     typeof s.opencodeGoBaseUrl === 'string' && s.opencodeGoBaseUrl.trim()
       ? s.opencodeGoBaseUrl.trim()
@@ -2217,7 +2322,7 @@ function normalizeLlm(s: AppSettings): AppSettings {
       : defaults.opencodeGoModel,
   )
   return {
-    ...removeLegacyOpenAiSettings(removeLegacyCrofAiSettings(s)),
+    ...removeLegacyLlmSettings(removeLegacyCrofAiSettings(s)),
     llmProvider,
     openrouterBaseUrl,
     openrouterApiKey,
@@ -2758,11 +2863,24 @@ type SecretBridge = { setAll: (secrets: Record<string, string>) => boolean }
 let secretBridge: SecretBridge | null = null
 let lastSavedSecretsJson = ''
 
+const CUSTOM_PROVIDER_SECRET_RE = /^customProvider\.([^.]+)\.apiKey$/
+
+function customProviderSecretKey(id: string): string {
+  return `customProvider.${id}.apiKey`
+}
+
 function pickSecrets(s: Partial<AppSettings>): Record<string, string> {
   const out: Record<string, string> = {}
   for (const k of AGENT_HIDDEN_SETTINGS_FIELDS) {
     const v = s[k]
     if (typeof v === 'string' && v.trim()) out[k] = v
+  }
+  // Profile keys go into the same flat store under one name each. A deleted profile's key
+  // leaves with it, because setAll replaces the whole set.
+  for (const p of Array.isArray(s.customProviders) ? s.customProviders : []) {
+    if (p && typeof p.apiKey === 'string' && p.apiKey.trim()) {
+      out[customProviderSecretKey(p.id)] = p.apiKey
+    }
   }
   return out
 }
@@ -2775,6 +2893,10 @@ function pickSecretsWithLegacy(s: Partial<AppSettings>): Record<string, string> 
     const v = raw[k]
     if (typeof v === 'string' && v.trim()) out[k] = v
   }
+  // Read from the store, profile keys arrive under their flat store names.
+  for (const [k, v] of Object.entries(raw)) {
+    if (CUSTOM_PROVIDER_SECRET_RE.test(k) && typeof v === 'string' && v.trim()) out[k] = v
+  }
   return out
 }
 
@@ -2782,7 +2904,32 @@ function withoutSecrets<T extends Partial<AppSettings>>(s: T): T {
   const out = { ...s }
   for (const k of AGENT_HIDDEN_SETTINGS_FIELDS) delete out[k]
   for (const k of LEGACY_SECRET_FIELDS) delete (out as Record<string, unknown>)[k]
+  for (const k of Object.keys(out)) {
+    if (CUSTOM_PROVIDER_SECRET_RE.test(k)) delete (out as Record<string, unknown>)[k]
+  }
+  if (Array.isArray(out.customProviders)) {
+    out.customProviders = out.customProviders.map((p) => ({ ...p, apiKey: '' }))
+  }
   return out
+}
+
+/** Moves flat `customProvider.<id>.apiKey` entries back into their profiles. */
+function foldCustomProviderSecrets(s: Partial<AppSettings>): Partial<AppSettings> {
+  const out = { ...s } as Record<string, unknown>
+  const keys = new Map<string, string>()
+  for (const [k, v] of Object.entries(s)) {
+    const m = CUSTOM_PROVIDER_SECRET_RE.exec(k)
+    if (!m) continue
+    if (typeof v === 'string') keys.set(m[1], v)
+    delete out[k]
+  }
+  const folded = out as Partial<AppSettings>
+  if (Array.isArray(folded.customProviders)) {
+    folded.customProviders = folded.customProviders.map((p) =>
+      p && keys.has(p.id) ? { ...p, apiKey: keys.get(p.id) ?? '' } : p,
+    )
+  }
+  return folded
 }
 
 /**
@@ -2809,7 +2956,7 @@ function mergeEncryptedSecrets(parsed: Partial<AppSettings>): Partial<AppSetting
     localStorage.setItem(STORAGE_KEY, JSON.stringify(withoutSecrets(parsed)))
   }
   lastSavedSecretsJson = JSON.stringify(secrets)
-  return { ...parsed, ...secrets }
+  return foldCustomProviderSecrets({ ...parsed, ...secrets })
 }
 
 export function loadSettings(): AppSettings {
@@ -2851,6 +2998,9 @@ export function getAgentVisibleSettings(settings: AppSettings): Partial<AppSetti
   const out: Partial<AppSettings> = { ...settings }
   for (const k of AGENT_HIDDEN_SETTINGS_FIELDS) {
     delete out[k]
+  }
+  if (out.customProviders) {
+    out.customProviders = out.customProviders.map((p) => ({ ...p, apiKey: '' }))
   }
   return out
 }

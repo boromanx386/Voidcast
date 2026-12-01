@@ -34,6 +34,7 @@ import {
 import { isImplementAgentMode } from '@/lib/agentToolUtils'
 import { filterProcessesForAgent, type ActiveCodingProcess } from '@/lib/codingActiveProcesses'
 import { mergeImageVisionCache, type ImageVisionCache } from '@/lib/imageVisionCache'
+import { activeCustomEndpointFields } from '@/lib/llmProviders'
 import { applyScopedModelToSettings, currentPinnedModelId } from '@/lib/pinnedModels'
 import { cancelActiveMcpCalls } from '@/lib/mcpTools'
 import { stopSessionRun } from '@/lib/sessionRunControl'
@@ -514,10 +515,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
         deepseekBaseUrl: settings.deepseekBaseUrl,
         deepseekApiKey: settings.deepseekApiKey,
         deepseekModel: settings.deepseekModel,
-        customBaseUrl: settings.customBaseUrl,
-        customApiKey: settings.customApiKey,
-        customModel: settings.customModel,
-        customApiStyle: settings.customApiStyle,
+        ...activeCustomEndpointFields(settings),
         ttsBaseUrl: settings.ttsBaseUrl,
         opencodeGoBaseUrl: settings.opencodeGoBaseUrl,
         opencodeGoApiKey: settings.opencodeGoApiKey,
@@ -1149,9 +1147,9 @@ export function useChatAgent(deps: UseChatAgentDeps) {
             openrouterApiKeyForSubAgent: turnSettings.openrouterApiKey,
             deepseekBaseUrlForSubAgent: turnSettings.deepseekBaseUrl,
             deepseekApiKeyForSubAgent: turnSettings.deepseekApiKey,
-            customBaseUrlForSubAgent: turnSettings.customBaseUrl,
-            customApiKeyForSubAgent: turnSettings.customApiKey,
-            customApiStyleForSubAgent: turnSettings.customApiStyle,
+            customBaseUrlForSubAgent: activeCustomEndpointFields(turnSettings).customBaseUrl,
+            customApiKeyForSubAgent: activeCustomEndpointFields(turnSettings).customApiKey,
+            customApiStyleForSubAgent: activeCustomEndpointFields(turnSettings).customApiStyle,
             nvidiaBaseUrlForSubAgent: turnSettings.nvidiaBaseUrl,
             nvidiaApiKeyForSubAgent: turnSettings.nvidiaApiKey,
             opencodeGoApiKeyForSubAgent: turnSettings.opencodeGoApiKey,

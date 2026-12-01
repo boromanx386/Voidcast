@@ -63,11 +63,17 @@ NVIDIA's free developer tier: no subscription and no paid plan to buy, so there 
 
 ### Custom
 Any endpoint you type in, over the wire format you pick: OpenAI or Anthropic directly, a self-hosted server (vLLM `http://localhost:8000/v1`, llama.cpp `llama-server` `http://localhost:8080/v1`, LM Studio, TGI, SGLang, Ollama's own `/v1` route), or a gateway such as Groq. It replaced the OpenAI provider; saved OpenAI settings (base URL, key, model, pins, sub-agent provider) move to Custom on load.
-- `customApiStyle` — `'chat-completions'` (default, `{base}/chat/completions`), `'responses'` (`{base}/responses`) or `'messages'` (Anthropic, `{base}/messages` with `x-api-key`). There is no probing between formats: an arbitrary server answers a path it lacks with anything from a 404 to a hang.
-- `customBaseUrl` — default empty; the API root including `/v1`. A turn without one fails before any request.
-- `customApiKey` — optional (local servers need none); sent as `Authorization: Bearer` for the OpenAI formats and as `x-api-key` for Messages. Stored in the OS key store and hidden from the agent like the other keys.
-- `customModel` — default empty; any id. **Load models** lists the endpoint's `GET /models` as suggestions.
-- `customContextTokens` — default `128_000`; the context window the CTX meter and auto-compress use (`source: 'custom_setting'`). An id-keyed table cannot know what a custom endpoint serves.
+
+Endpoints are stored as profiles in `customProviders` (`CustomProviderProfile[]`, never empty); `activeCustomProviderId` picks the one Custom uses. Options → Agent edits the active profile. Each profile has:
+- `id` — slug (`[a-z0-9-]`, never `:`); `'default'` for the single endpoint of settings saved before profiles existed, whose flat `custom*` fields move into it on load.
+- `name` — display name (`'Custom'` for the migrated profile).
+- `apiStyle` — `'chat-completions'` (default, `{base}/chat/completions`), `'responses'` (`{base}/responses`) or `'messages'` (Anthropic, `{base}/messages` with `x-api-key`). There is no probing between formats: an arbitrary server answers a path it lacks with anything from a 404 to a hang.
+- `baseUrl` — default empty; the API root including `/v1`. A turn without one fails before any request.
+- `apiKey` — optional (local servers need none); sent as `Authorization: Bearer` for the OpenAI formats and as `x-api-key` for Messages. Stored in the OS key store as `customProvider.<id>.apiKey` and hidden from the agent like the other keys.
+- `model` — default empty; any id. **Load models** lists the endpoint's `GET /models` as suggestions.
+- `contextTokens` — default `128_000`; the context window the CTX meter and auto-compress use (`source: 'custom_setting'`). An id-keyed table cannot know what a custom endpoint serves.
+- Pins are `custom:<profileId>:<model>`, so the same model on two endpoints gets two pins. Pins from before profiles (`custom:<model>`, even with a `:` in the model such as `qwen:7b`) are rewritten to the `default` profile on load.
+- Sub-agents set to Custom use the active profile's endpoint and key; only their model differs.
 - Requests go through the tools server at `/api/custom-llm`, which forwards to the `x-voidcast-upstream` header, so endpoints without CORS work. With OpenAI itself on Chat Completions, tool turns still send `reasoning_effort: 'none'` (GPT-5.x rejects tools otherwise); other endpoints get `reasoning_effort` only when THINKING_LEVEL asks for one.
 
 ### OpenCode Go

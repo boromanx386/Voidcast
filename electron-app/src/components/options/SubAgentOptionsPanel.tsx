@@ -15,6 +15,7 @@ import {
   toScopedPinnedId,
   unwrapPinnedModelId,
 } from '@/lib/pinnedModels'
+import { activeCustomProvider, customModelRef } from '@/lib/llmProviders'
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import { useProviderModels } from '@/hooks/useProviderModels'
 import {
@@ -219,7 +220,15 @@ export function SubAgentEndpointPicker({
     setModel(v, nextProvider)
   }
 
-  const scopedPinId = model.trim() ? toScopedPinnedId(llmProv, model) : ''
+  // Custom pins name their profile; the sub-agent uses the active one (see subAgentKeys).
+  const activeProfileId = activeCustomProvider(settings)?.id
+  const scopedPinId = !model.trim()
+    ? ''
+    : provider === 'custom'
+      ? activeProfileId
+        ? toScopedPinnedId('custom', customModelRef(activeProfileId, model.trim()))
+        : ''
+      : toScopedPinnedId(llmProv, model)
 
   const cloudManualPlaceholder =
     provider === 'openrouter'

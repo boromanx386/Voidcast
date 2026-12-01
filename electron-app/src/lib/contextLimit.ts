@@ -10,7 +10,7 @@ import {
   type LlmProvider,
 } from '@/lib/settings'
 import { liveCatalogProviderFor, liveContextTokens } from '@/lib/liveModels'
-import { getLlmProvider } from '@/lib/llmProviders'
+import { activeCustomProvider, getLlmProvider } from '@/lib/llmProviders'
 
 export type ContextLimitSource =
   'ollama_num_ctx' | 'custom_setting' | 'preset' | 'live_catalog' | 'heuristic' | 'provider_default'
@@ -168,7 +168,8 @@ export function activeLlmModelId(
     | 'ollamaModel'
     | 'openrouterModel'
     | 'deepseekModel'
-    | 'customModel'
+    | 'customProviders'
+    | 'activeCustomProviderId'
     | 'nvidiaModel'
     | 'opencodeGoModel'
   >,
@@ -176,7 +177,7 @@ export function activeLlmModelId(
   // Unknown ids fall back to Ollama, which is also what settings normalization picks.
   const provider = getLlmProvider(settings.llmProvider)
   return provider
-    ? provider.normalizeModel(settings[provider.modelField])
+    ? provider.normalizeModel(provider.currentModel(settings))
     : settings.ollamaModel.trim()
 }
 
@@ -223,8 +224,8 @@ export function resolveContextLimit(
     | 'ollamaModel'
     | 'openrouterModel'
     | 'deepseekModel'
-    | 'customModel'
-    | 'customContextTokens'
+    | 'customProviders'
+    | 'activeCustomProviderId'
     | 'nvidiaModel'
     | 'opencodeGoModel'
   >,
@@ -243,10 +244,9 @@ export function resolveContextLimit(
   // A custom endpoint can serve any model under any name, so an id-keyed table would guess;
   // the window the user typed in Options is the only number that is known to be right.
   if (provider === 'custom') {
+    const tokens = activeCustomProvider(settings)?.contextTokens ?? 0
     const maxTokens =
-      Number.isFinite(settings.customContextTokens) && settings.customContextTokens > 0
-        ? Math.round(settings.customContextTokens)
-        : CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS
+      Number.isFinite(tokens) && tokens > 0 ? Math.round(tokens) : CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS
     return { maxTokens, source: 'custom_setting', modelId, provider }
   }
 

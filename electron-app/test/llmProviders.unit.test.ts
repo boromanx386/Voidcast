@@ -21,7 +21,6 @@ describe('llmProviders registry', () => {
     expect([...LLM_PROVIDER_IDS].sort()).toEqual(
       ['custom', 'deepseek', 'nvidia', 'ollama', 'opencode-go', 'openrouter'].sort(),
     )
-    expect(new Set(listLlmProviders().map((p) => p.modelField)).size).toBe(LLM_PROVIDER_IDS.length)
   })
 
   test('unknown ids are rejected instead of guessed', () => {
@@ -36,7 +35,7 @@ describe('llmProviders registry', () => {
     expect(cloudLlmProviderLabel(unknown)).toBe('Cloud LLM')
   })
 
-  test('selectModel round-trips through the model field', () => {
+  test('selectModel round-trips through currentModel', () => {
     for (const p of listLlmProviders()) {
       const next = applyModelSwitcherSelection(defaults, p.id, 'some-model')
       expect(next.llmProvider).toBe(p.id)

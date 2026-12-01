@@ -143,7 +143,7 @@ export default function ModelSwitcherPopup({
       if (parsed) {
         items.push({
           id: toScopedPinnedId(parsed.provider, parsed.modelId),
-          label: parsed.modelId,
+          label: pinnedIdLabel(id),
           provider: parsed.provider,
         })
         continue

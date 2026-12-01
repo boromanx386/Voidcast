@@ -1,4 +1,10 @@
-import type { AppSettings, CustomLlmApiStyle, LlmProvider, LlmThinkLevel } from '@/lib/settings'
+import type {
+  AppSettings,
+  CustomLlmApiStyle,
+  CustomProviderProfile,
+  LlmProvider,
+  LlmThinkLevel,
+} from '@/lib/settings'
 import { customLlmProxyBaseUrl } from '@/lib/platform'
 import { customLlmRoute, getLlmProvider } from '@/lib/llmProviders'
 import { ANTHROPIC_VERSION } from '@/lib/anthropicMessages'
@@ -109,6 +115,10 @@ export type CloudLlmSettingsSlice = {
   deepseekBaseUrl?: string
   deepseekApiKey?: string
   deepseekModel?: string
+  /** Whole settings: the active profile is used. */
+  customProviders?: CustomProviderProfile[]
+  activeCustomProviderId?: string
+  /** Narrow slices without profiles carry the active Custom endpoint flat. */
   customBaseUrl?: string
   customApiKey?: string
   customModel?: string

@@ -8,6 +8,7 @@ import {
   upsertMemories,
 } from '@/lib/longMemoryStorage'
 import type { AppSettings } from '@/lib/settings'
+import { activeCustomEndpointFields } from '@/lib/llmProviders'
 import { applyScopedModelToSettings, currentPinnedModelId } from '@/lib/pinnedModels'
 import { toConversationTurns } from '@/lib/chatHints'
 import type { UiMessage } from '@/types/chat'
@@ -82,10 +83,7 @@ export function useLongMemoryUi({
         deepseekBaseUrl: chat.deepseekBaseUrl,
         deepseekApiKey: chat.deepseekApiKey,
         deepseekModel: chat.deepseekModel,
-        customBaseUrl: chat.customBaseUrl,
-        customApiKey: chat.customApiKey,
-        customModel: chat.customModel,
-        customApiStyle: chat.customApiStyle,
+        ...activeCustomEndpointFields(chat),
         ttsBaseUrl: chat.ttsBaseUrl,
         opencodeGoBaseUrl: chat.opencodeGoBaseUrl,
         opencodeGoApiKey: chat.opencodeGoApiKey,

@@ -2,6 +2,18 @@ import { describe, expect, test } from 'vitest'
 import { activeLlmModelId, resolveContextLimit } from '@/lib/contextLimit'
 import { estimateContextUsage } from '@/lib/contextUsage'
 
+function customProfile(model: string) {
+  return {
+    id: 'default',
+    name: 'Custom',
+    baseUrl: 'http://localhost:1234/v1',
+    apiKey: '',
+    model,
+    apiStyle: 'chat-completions' as const,
+    contextTokens: 32_768,
+  }
+}
+
 function baseSettings(overrides: Record<string, unknown> = {}) {
   return {
     llmProvider: 'ollama' as const,
@@ -9,8 +21,8 @@ function baseSettings(overrides: Record<string, unknown> = {}) {
     ollamaModel: 'qwen3:8b',
     openrouterModel: 'openrouter/free',
     deepseekModel: 'deepseek-v4-pro',
-    customModel: 'my-local-model',
-    customContextTokens: 32_768,
+    customProviders: [customProfile('my-local-model')],
+    activeCustomProviderId: 'default',
     nvidiaModel: 'nvidia/nemotron-3-super-120b-a12b',
     opencodeGoModel: 'deepseek-v4-pro',
     ...overrides,
@@ -68,11 +80,16 @@ describe('resolveContextLimit', () => {
   test('custom uses the context window the user set, not an id lookup', () => {
     // A known id still follows the setting: the endpoint may serve it with a smaller window.
     const limit = resolveContextLimit(
-      baseSettings({ llmProvider: 'custom', customModel: 'anthropic/claude-opus-5.5' }),
+      baseSettings({
+        llmProvider: 'custom',
+        customProviders: [customProfile('anthropic/claude-opus-5.5')],
+      }),
     )
     expect(limit).toMatchObject({ maxTokens: 32_768, source: 'custom_setting' })
     expect(
-      activeLlmModelId(baseSettings({ llmProvider: 'custom', customModel: ' qwen3-32b ' })),
+      activeLlmModelId(
+        baseSettings({ llmProvider: 'custom', customProviders: [customProfile(' qwen3-32b ')] }),
+      ),
     ).toBe('qwen3-32b')
   })
 

@@ -4,7 +4,12 @@ import {
   OPENCODE_GO_LLM_PRESET_MODELS,
   OPENROUTER_LLM_PRESET_MODELS,
 } from '@/lib/cloudLlmPresets'
-import { getLlmProvider, llmProviderModel } from '@/lib/llmProviders'
+import {
+  type CustomProvidersSlice,
+  customModelRef,
+  getLlmProvider,
+  resolveCustomModelRef,
+} from '@/lib/llmProviders'
 import type { AppSettings, LlmProvider } from '@/lib/settings'
 
 /** Longest-first so `opencode-go:` wins over shorter prefixes. */
@@ -67,9 +72,14 @@ export function fromOllamaPinnedId(pinnedId: string): string {
   return unwrapPinnedModelId('ollama', pinnedId)
 }
 
+/** Pin id of the model currently selected for `provider` (the active profile for Custom). */
+export function providerPinnedId(settings: AppSettings, provider: LlmProvider): string {
+  const descriptor = getLlmProvider(provider)
+  return descriptor ? toScopedPinnedId(provider, descriptor.currentModelRef(settings)) : ''
+}
+
 export function currentPinnedModelId(settings: AppSettings): string {
-  const provider = getLlmProvider(settings.llmProvider)?.id ?? 'openrouter'
-  return toScopedPinnedId(provider, llmProviderModel(settings, provider))
+  return providerPinnedId(settings, getLlmProvider(settings.llmProvider)?.id ?? 'openrouter')
 }
 
 /** Apply a scoped pin (`provider:modelId`) onto settings; no-op when empty/unparseable. */
@@ -83,7 +93,36 @@ export function applyScopedModelToSettings(
 }
 
 export function pinnedIdLabel(pinnedId: string): string {
-  return parsePinnedId(pinnedId)?.modelId ?? pinnedId
+  const parsed = parsePinnedId(pinnedId)
+  if (!parsed) return pinnedId
+  // Custom pins are `custom:<profileId>:<model>`; the profile id is not part of the name.
+  if (parsed.provider === 'custom') {
+    const colon = parsed.modelId.indexOf(':')
+    return colon > 0 ? parsed.modelId.slice(colon + 1) : parsed.modelId
+  }
+  return parsed.modelId
+}
+
+/**
+ * Rewrites Custom pins to `custom:<profileId>:<model>`. Pins from before profiles hold only the
+ * model; resolveCustomModelRef assigns them to the profile the old single endpoint became.
+ * Idempotent, so it runs on every load.
+ */
+export function canonicalizeCustomPins(pins: string[], custom: CustomProvidersSlice): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const pin of pins) {
+    const parsed = parsePinnedId(pin)
+    const resolved =
+      parsed?.provider === 'custom' ? resolveCustomModelRef(custom, parsed.modelId) : null
+    const next = resolved
+      ? toScopedPinnedId('custom', customModelRef(resolved.profile.id, resolved.model))
+      : pin
+    if (!next || seen.has(next)) continue
+    seen.add(next)
+    out.push(next)
+  }
+  return out
 }
 
 export function pinBelongsToProvider(pinnedId: string, provider: LlmProvider): boolean {

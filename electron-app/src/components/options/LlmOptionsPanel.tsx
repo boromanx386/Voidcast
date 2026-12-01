@@ -9,7 +9,12 @@ import {
 import { NumericSettingInput } from '@/components/options/NumericSettingInput'
 import { CustomLlmFields } from '@/components/options/CustomLlmFields'
 import { isLlmProvider } from '@/lib/llmProviders'
-import { pinnedIdLabel, pinsForProvider, toScopedPinnedId } from '@/lib/pinnedModels'
+import {
+  pinnedIdLabel,
+  pinsForProvider,
+  providerPinnedId,
+  toScopedPinnedId,
+} from '@/lib/pinnedModels'
 import { useCallback, useState } from 'react'
 import {
   endpointQuant,
@@ -652,13 +657,13 @@ export function LlmOptionsPanel({
           pinChips={pinnedChips(
             pinsForProvider(pinned, 'custom'),
             [],
-            toScopedPinnedId('custom', settings.customModel),
+            providerPinnedId(settings, 'custom'),
             handleTogglePin,
           )}
           pinButton={
             <PinToggleButton
-              pinned={pinned.includes(toScopedPinnedId('custom', settings.customModel))}
-              onToggle={() => handleTogglePin(toScopedPinnedId('custom', settings.customModel))}
+              pinned={pinned.includes(providerPinnedId(settings, 'custom'))}
+              onToggle={() => handleTogglePin(providerPinnedId(settings, 'custom'))}
             />
           }
         />

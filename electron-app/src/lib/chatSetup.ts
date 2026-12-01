@@ -1,3 +1,4 @@
+import { activeCustomProvider } from '@/lib/llmProviders'
 import type { AppSettings, LlmProvider } from '@/lib/settings'
 
 /** What blocks the very first chat turn, so the empty chat can say how to fix it. */
@@ -47,14 +48,15 @@ export function chatSetupNeed(
     | 'nvidiaApiKey'
     | 'deepseekApiKey'
     | 'opencodeGoApiKey'
-    | 'customBaseUrl'
-    | 'customModel'
+    | 'customProviders'
+    | 'activeCustomProviderId'
   >,
   ollama: OllamaProbe,
 ): ChatSetupNeed {
   const provider = settings.llmProvider
   if (provider === 'custom') {
-    return settings.customBaseUrl.trim() && settings.customModel.trim()
+    const profile = activeCustomProvider(settings)
+    return profile?.baseUrl.trim() && profile.model.trim()
       ? { kind: 'ready' }
       : { kind: 'custom-endpoint' }
   }

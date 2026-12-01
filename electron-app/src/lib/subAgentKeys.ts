@@ -1,3 +1,4 @@
+import { activeCustomEndpointFields } from '@/lib/llmProviders'
 import type { AppSettings } from '@/lib/settings'
 import type { SubAgentKeys } from '@/lib/subAgent'
 
@@ -10,15 +11,16 @@ import type { SubAgentKeys } from '@/lib/subAgent'
  * drift the moment a provider gains a new endpoint field.
  */
 export function subAgentKeysFromSettings(settings: AppSettings, sessionId: string): SubAgentKeys {
+  const custom = activeCustomEndpointFields(settings)
   return {
     ollamaBaseUrl: settings.ollamaBaseUrl,
     openrouterBaseUrl: settings.openrouterBaseUrl,
     openrouterApiKey: settings.openrouterApiKey,
     deepseekBaseUrl: settings.deepseekBaseUrl,
     deepseekApiKey: settings.deepseekApiKey,
-    customBaseUrl: settings.customBaseUrl,
-    customApiKey: settings.customApiKey,
-    customApiStyle: settings.customApiStyle,
+    customBaseUrl: custom.customBaseUrl,
+    customApiKey: custom.customApiKey,
+    customApiStyle: custom.customApiStyle,
     nvidiaBaseUrl: settings.nvidiaBaseUrl,
     nvidiaApiKey: settings.nvidiaApiKey,
     opencodeGoApiKey: settings.opencodeGoApiKey,

@@ -74,9 +74,9 @@ describe('pinnedModels helpers', () => {
       currentPinnedModelId({
         ...defaults,
         llmProvider: 'custom',
-        customModel: 'gpt-5.6-sol',
+        customProviders: [{ ...defaults.customProviders[0], model: 'gpt-5.6-sol' }],
       }),
-    ).toBe('custom:gpt-5.6-sol')
+    ).toBe('custom:default:gpt-5.6-sol')
     expect(
       currentPinnedModelId({
         ...defaults,
@@ -133,9 +133,9 @@ describe('pinnedModels helpers', () => {
     expect(ds.llmProvider).toBe('deepseek')
     expect(ds.deepseekModel).toBe('deepseek-v4-flash')
 
-    const cu = applyModelSwitcherSelection(base, 'custom', 'custom:gpt-5.6-terra')
+    const cu = applyModelSwitcherSelection(base, 'custom', 'custom:default:gpt-5.6-terra')
     expect(cu.llmProvider).toBe('custom')
-    expect(cu.customModel).toBe('gpt-5.6-terra')
+    expect(cu.customProviders[0].model).toBe('gpt-5.6-terra')
 
     const og = applyModelSwitcherSelection(base, 'opencode-go', 'opencode-go:deepseek-v4-pro')
     expect(og.llmProvider).toBe('opencode-go')
