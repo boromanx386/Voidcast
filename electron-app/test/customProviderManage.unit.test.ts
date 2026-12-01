@@ -5,7 +5,7 @@ import {
   customProviderNameForRef,
   removeCustomProvider,
 } from '../src/lib/customProviders'
-import { llmProviderTitle } from '../src/lib/llmProviderDisplay'
+import { llmProviderLabel, llmProviderTitle } from '../src/lib/llmProviderDisplay'
 import {
   defaults,
   normalizeSettingsCandidate,
@@ -97,6 +97,7 @@ describe('custom provider names', () => {
 
   test('the status title uses the active profile name', () => {
     expect(llmProviderTitle(twoProfiles())).toBe('Groq: l')
+    expect(llmProviderLabel(twoProfiles())).toBe('Groq')
   })
 
   test('template keys are unique and ids derived from names contain no colon', () => {

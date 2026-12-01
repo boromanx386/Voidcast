@@ -3,15 +3,10 @@ import { LockIcon } from '@/components/icons/LockIcon'
 import { RobotIcon } from '@/components/icons/RobotIcon'
 import ModelSwitcherPopup from '@/components/chat/ModelSwitcherPopup'
 import { contextLimitSourceLabel } from '@/lib/contextLimit'
-import { llmModelLabel, llmProviderTitle } from '@/lib/llmProviderDisplay'
-import { getLlmProvider } from '@/lib/llmProviders'
+import { llmModelLabel, llmProviderLabel, llmProviderTitle } from '@/lib/llmProviderDisplay'
 import { applyScopedModelToSettings, toScopedPinnedId } from '@/lib/pinnedModels'
-import type { AppSettings, LlmProvider } from '@/lib/settings'
+import type { LlmProvider } from '@/lib/settings'
 import type { VoidcastApp } from '@/hooks/useVoidcastApp'
-
-function providerShortLabel(settings: AppSettings): string {
-  return getLlmProvider(settings.llmProvider)?.label ?? settings.llmProvider
-}
 
 type Props = {
   app: Pick<
@@ -113,7 +108,7 @@ export function ChatSystemStatus({ app }: Props) {
             }}
           >
             {llmModelLabel(modelSettings)}{' '}
-            <span className="text-void-dim/50">({providerShortLabel(modelSettings)})</span>
+            <span className="text-void-dim/50">({llmProviderLabel(modelSettings)})</span>
           </button>
           {showModelSwitcher && (
             <ModelSwitcherPopup

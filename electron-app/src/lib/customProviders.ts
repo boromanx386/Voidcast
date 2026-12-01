@@ -103,7 +103,8 @@ export const CUSTOM_PROVIDER_TEMPLATES: readonly CustomProviderTemplate[] = [
   },
   {
     key: 'other',
-    name: 'Other (OpenAI-compatible)',
+    // Not "OpenAI-compatible": the API format picker also offers Responses and Anthropic Messages.
+    name: 'Other (any endpoint)',
     baseUrl: '',
     apiStyle: 'chat-completions',
     local: false,
