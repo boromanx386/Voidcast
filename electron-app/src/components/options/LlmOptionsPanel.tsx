@@ -8,6 +8,7 @@ import {
 } from '@/lib/cloudLlmPresets'
 import { NumericSettingInput } from '@/components/options/NumericSettingInput'
 import { CustomLlmFields } from '@/components/options/CustomLlmFields'
+import { isLlmProvider } from '@/lib/llmProviders'
 import { pinnedIdLabel, pinsForProvider, toScopedPinnedId } from '@/lib/pinnedModels'
 import { useCallback, useState } from 'react'
 import {
@@ -172,18 +173,7 @@ export function LlmOptionsPanel({
           onChange={(e) =>
             setSettings((s) => ({
               ...s,
-              llmProvider:
-                e.target.value === 'openrouter'
-                  ? 'openrouter'
-                  : e.target.value === 'nvidia'
-                    ? 'nvidia'
-                    : e.target.value === 'deepseek'
-                      ? 'deepseek'
-                      : e.target.value === 'custom'
-                        ? 'custom'
-                        : e.target.value === 'opencode-go'
-                          ? 'opencode-go'
-                          : 'ollama',
+              llmProvider: isLlmProvider(e.target.value) ? e.target.value : 'ollama',
             }))
           }
         >

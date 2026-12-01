@@ -3,10 +3,6 @@ import {
   NVIDIA_LLM_PRESET_MODELS,
   OPENCODE_GO_LLM_PRESET_MODELS,
   OPENROUTER_LLM_PRESET_MODELS,
-  normalizeDeepSeekModelId,
-  normalizeNvidiaModelId,
-  normalizeOpenCodeGoModelId,
-  normalizeOpenRouterModelId,
 } from '@/lib/cloudLlmPresets'
 import {
   CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS,
@@ -14,6 +10,7 @@ import {
   type LlmProvider,
 } from '@/lib/settings'
 import { liveCatalogProviderFor, liveContextTokens } from '@/lib/liveModels'
+import { getLlmProvider } from '@/lib/llmProviders'
 
 export type ContextLimitSource =
   'ollama_num_ctx' | 'custom_setting' | 'preset' | 'live_catalog' | 'heuristic' | 'provider_default'
@@ -176,20 +173,11 @@ export function activeLlmModelId(
     | 'opencodeGoModel'
   >,
 ): string {
-  switch (settings.llmProvider) {
-    case 'openrouter':
-      return normalizeOpenRouterModelId(settings.openrouterModel)
-    case 'deepseek':
-      return normalizeDeepSeekModelId(settings.deepseekModel)
-    case 'custom':
-      return settings.customModel.trim()
-    case 'nvidia':
-      return normalizeNvidiaModelId(settings.nvidiaModel)
-    case 'opencode-go':
-      return normalizeOpenCodeGoModelId(settings.opencodeGoModel)
-    default:
-      return settings.ollamaModel.trim()
-  }
+  // Unknown ids fall back to Ollama, which is also what settings normalization picks.
+  const provider = getLlmProvider(settings.llmProvider)
+  return provider
+    ? provider.normalizeModel(settings[provider.modelField])
+    : settings.ollamaModel.trim()
 }
 
 function inferCloudContextTokens(modelId: string): number | undefined {

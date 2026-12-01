@@ -4,27 +4,13 @@ import { RobotIcon } from '@/components/icons/RobotIcon'
 import ModelSwitcherPopup from '@/components/chat/ModelSwitcherPopup'
 import { contextLimitSourceLabel } from '@/lib/contextLimit'
 import { llmModelLabel, llmProviderTitle } from '@/lib/llmProviderDisplay'
+import { getLlmProvider } from '@/lib/llmProviders'
 import { applyScopedModelToSettings, toScopedPinnedId } from '@/lib/pinnedModels'
 import type { AppSettings, LlmProvider } from '@/lib/settings'
 import type { VoidcastApp } from '@/hooks/useVoidcastApp'
 
 function providerShortLabel(settings: AppSettings): string {
-  switch (settings.llmProvider) {
-    case 'openrouter':
-      return 'OpenRouter'
-    case 'ollama':
-      return 'Ollama'
-    case 'nvidia':
-      return 'NVIDIA'
-    case 'deepseek':
-      return 'DeepSeek'
-    case 'custom':
-      return 'Custom'
-    case 'opencode-go':
-      return 'OpenCode Go'
-    default:
-      return settings.llmProvider
-  }
+  return getLlmProvider(settings.llmProvider)?.label ?? settings.llmProvider
 }
 
 type Props = {

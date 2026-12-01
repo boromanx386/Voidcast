@@ -4,6 +4,7 @@ import {
   OPENCODE_GO_LLM_PRESET_MODELS,
   OPENROUTER_LLM_PRESET_MODELS,
 } from '@/lib/cloudLlmPresets'
+import { getLlmProvider, llmProviderModel } from '@/lib/llmProviders'
 import type { AppSettings, LlmProvider } from '@/lib/settings'
 
 /** Longest-first so `opencode-go:` wins over shorter prefixes. */
@@ -67,20 +68,8 @@ export function fromOllamaPinnedId(pinnedId: string): string {
 }
 
 export function currentPinnedModelId(settings: AppSettings): string {
-  switch (settings.llmProvider) {
-    case 'ollama':
-      return toScopedPinnedId('ollama', settings.ollamaModel)
-    case 'nvidia':
-      return toScopedPinnedId('nvidia', settings.nvidiaModel)
-    case 'deepseek':
-      return toScopedPinnedId('deepseek', settings.deepseekModel)
-    case 'custom':
-      return toScopedPinnedId('custom', settings.customModel)
-    case 'opencode-go':
-      return toScopedPinnedId('opencode-go', settings.opencodeGoModel)
-    default:
-      return toScopedPinnedId('openrouter', settings.openrouterModel)
-  }
+  const provider = getLlmProvider(settings.llmProvider)?.id ?? 'openrouter'
+  return toScopedPinnedId(provider, llmProviderModel(settings, provider))
 }
 
 /** Apply a scoped pin (`provider:modelId`) onto settings; no-op when empty/unparseable. */
@@ -161,28 +150,7 @@ export function applyModelSwitcherSelection(
   modelId: string,
 ): AppSettings {
   const model = unwrapPinnedModelId(provider, modelId)
-  if (!model) return settings
-
-  if (provider === 'openrouter') {
-    const map = settings.openrouterProviderByModel || {}
-    return {
-      ...settings,
-      llmProvider: 'openrouter',
-      openrouterModel: model,
-      openrouterProviderOnly: (map[model] || '').trim(),
-    }
-  }
-  if (provider === 'ollama') {
-    return { ...settings, llmProvider: 'ollama', ollamaModel: model }
-  }
-  if (provider === 'nvidia') {
-    return { ...settings, llmProvider: 'nvidia', nvidiaModel: model }
-  }
-  if (provider === 'deepseek') {
-    return { ...settings, llmProvider: 'deepseek', deepseekModel: model }
-  }
-  if (provider === 'custom') {
-    return { ...settings, llmProvider: 'custom', customModel: model }
-  }
-  return { ...settings, llmProvider: 'opencode-go', opencodeGoModel: model }
+  const descriptor = getLlmProvider(provider)
+  if (!model || !descriptor) return settings
+  return descriptor.selectModel(settings, model)
 }

@@ -1,27 +1,18 @@
 import type { AppSettings, CustomLlmApiStyle, LlmProvider, LlmThinkLevel } from '@/lib/settings'
-import { customLlmProxyBaseUrl, nvidiaApiBaseUrl, opencodeGoApiBaseUrl } from '@/lib/platform'
+import { customLlmProxyBaseUrl } from '@/lib/platform'
+import { customLlmRoute, getLlmProvider } from '@/lib/llmProviders'
 import { ANTHROPIC_VERSION } from '@/lib/anthropicMessages'
 
 export function cloudLlmProviderLabel(provider: LlmProvider): string {
-  switch (provider) {
-    case 'openrouter':
-      return 'OpenRouter'
-    case 'nvidia':
-      return 'NVIDIA'
-    case 'deepseek':
-      return 'DeepSeek'
-    case 'custom':
-      return 'Custom'
-    case 'opencode-go':
-      return 'OpenCode Go'
-    default:
-      return 'Cloud LLM'
-  }
+  const p = getLlmProvider(provider)
+  return p?.cloud ? p.label : 'Cloud LLM'
 }
 
 export function assertCloudLlmApiKey(provider: LlmProvider, apiKey: string): void {
+  if (apiKey.trim()) return
   // A custom endpoint is often a local server that takes no key at all.
-  if (apiKey.trim() || provider === 'custom') return
+  const p = getLlmProvider(provider)
+  if (p?.cloud && !p.requiresApiKey) return
   const label = cloudLlmProviderLabel(provider)
   throw new Error(
     `${label} API key is missing. Open Options → General, paste your ${label} key, and try again. ` +
@@ -30,13 +21,7 @@ export function assertCloudLlmApiKey(provider: LlmProvider, apiKey: string): voi
 }
 
 export function isOpenAiCompatibleCloudLlmProvider(provider: LlmProvider): boolean {
-  return (
-    provider === 'openrouter' ||
-    provider === 'nvidia' ||
-    provider === 'deepseek' ||
-    provider === 'custom' ||
-    provider === 'opencode-go'
-  )
+  return getLlmProvider(provider)?.cloud === true
 }
 
 /** Header that carries a Custom endpoint's real base URL to the local tools proxy. */
@@ -48,15 +33,7 @@ export type CustomLlmRoute = {
   apiStyle: CustomLlmApiStyle
 }
 
-export function customLlmRoute(settings: {
-  customBaseUrl?: string
-  customApiStyle?: CustomLlmApiStyle
-}): CustomLlmRoute {
-  return {
-    upstream: (settings.customBaseUrl || '').trim().replace(/\/+$/, ''),
-    apiStyle: settings.customApiStyle || 'chat-completions',
-  }
-}
+export { customLlmRoute }
 
 /**
  * Model ids a Custom endpoint lists on `GET {base}/models`. OpenAI, Anthropic and the local
@@ -147,47 +124,7 @@ export type CloudLlmSettingsSlice = {
 export function resolveCloudLlmChatConfig(
   settings: Pick<AppSettings, 'llmProvider'> & CloudLlmSettingsSlice,
 ): CloudLlmChatConfig | null {
-  switch (settings.llmProvider) {
-    case 'openrouter':
-      return {
-        baseUrl: settings.openrouterBaseUrl,
-        apiKey: settings.openrouterApiKey,
-        model: settings.openrouterModel,
-        providerOnly: settings.openrouterProviderOnly?.trim() || undefined,
-      }
-    case 'nvidia':
-      return {
-        baseUrl: nvidiaApiBaseUrl(settings.nvidiaBaseUrl, settings.ttsBaseUrl),
-        apiKey: settings.nvidiaApiKey || '',
-        model: settings.nvidiaModel || '',
-      }
-    case 'deepseek':
-      return {
-        baseUrl: settings.deepseekBaseUrl || '',
-        apiKey: settings.deepseekApiKey || '',
-        model: settings.deepseekModel || '',
-        thinkLevel: settings.llmThinkLevel,
-      }
-    case 'custom':
-      return {
-        baseUrl: customLlmProxyBaseUrl(settings.ttsBaseUrl),
-        apiKey: settings.customApiKey || '',
-        model: settings.customModel || '',
-        thinkLevel: settings.llmThinkLevel,
-        custom: customLlmRoute(settings),
-      }
-    case 'opencode-go':
-      return {
-        // Upstream has no CORS; always use local TTS reverse proxy (desktop + LAN).
-        baseUrl: opencodeGoApiBaseUrl(settings.ttsBaseUrl),
-        apiKey: settings.opencodeGoApiKey || '',
-        model: settings.opencodeGoModel || '',
-        // Keep thinking on by default (DeepSeek/Kimi via Go); respect user think level.
-        thinkLevel: settings.llmThinkLevel,
-      }
-    default:
-      return null
-  }
+  return resolveCloudLlmChatConfigForProvider(settings.llmProvider, settings)
 }
 
 export function resolveCloudLlmChatConfigForProvider(
@@ -195,43 +132,5 @@ export function resolveCloudLlmChatConfigForProvider(
   settings: CloudLlmSettingsSlice,
   modelOverride?: string,
 ): CloudLlmChatConfig | null {
-  switch (provider) {
-    case 'openrouter':
-      return {
-        baseUrl: settings.openrouterBaseUrl,
-        apiKey: settings.openrouterApiKey,
-        model: modelOverride || settings.openrouterModel,
-        providerOnly: settings.openrouterProviderOnly?.trim() || undefined,
-      }
-    case 'nvidia':
-      return {
-        baseUrl: nvidiaApiBaseUrl(settings.nvidiaBaseUrl, settings.ttsBaseUrl),
-        apiKey: settings.nvidiaApiKey || '',
-        model: modelOverride || settings.nvidiaModel || '',
-      }
-    case 'deepseek':
-      return {
-        baseUrl: settings.deepseekBaseUrl || '',
-        apiKey: settings.deepseekApiKey || '',
-        model: modelOverride || settings.deepseekModel || '',
-        thinkLevel: settings.llmThinkLevel,
-      }
-    case 'custom':
-      return {
-        baseUrl: customLlmProxyBaseUrl(settings.ttsBaseUrl),
-        apiKey: settings.customApiKey || '',
-        model: modelOverride || settings.customModel || '',
-        thinkLevel: settings.llmThinkLevel,
-        custom: customLlmRoute(settings),
-      }
-    case 'opencode-go':
-      return {
-        baseUrl: opencodeGoApiBaseUrl(settings.ttsBaseUrl),
-        apiKey: settings.opencodeGoApiKey || '',
-        model: modelOverride || settings.opencodeGoModel || '',
-        thinkLevel: settings.llmThinkLevel,
-      }
-    default:
-      return null
-  }
+  return getLlmProvider(provider)?.chatConfig(settings, modelOverride) ?? null
 }

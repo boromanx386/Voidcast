@@ -7,6 +7,7 @@ import {
   isSubAgentProviderId,
   type SubAgentProviderId,
 } from '@/lib/cloudLlmPresets'
+import { isLlmProvider } from '@/lib/llmProviders'
 import { normalizePinnedModels } from '@/lib/pinnedModels'
 import type { AgentChatMode } from '@/types/chat'
 import { normalizeAgentChatMode } from '@/types/chat'
@@ -2159,17 +2160,7 @@ function normalizeLlm(s: AppSettings): AppSettings {
   // Widened to string: saved settings can hold providers that no longer exist ('openai').
   const providerRaw: string = typeof s.llmProvider === 'string' ? s.llmProvider : ''
   const llmProvider: LlmProvider =
-    providerRaw === 'openrouter'
-      ? 'openrouter'
-      : providerRaw === 'nvidia'
-        ? 'nvidia'
-        : providerRaw === 'deepseek'
-          ? 'deepseek'
-          : providerRaw === 'custom' || providerRaw === 'openai'
-            ? 'custom'
-            : providerRaw === 'opencode-go'
-              ? 'opencode-go'
-              : 'ollama'
+    providerRaw === 'openai' ? 'custom' : isLlmProvider(providerRaw) ? providerRaw : 'ollama'
   const t = Number(s.llmTemperature)
   const ctx = Number(s.llmNumCtx)
   const openrouterBaseUrl =

@@ -1,20 +1,8 @@
+import { getLlmProvider, llmProviderModel } from '@/lib/llmProviders'
 import type { AppSettings } from '@/lib/settings'
 
 export function llmModelLabel(settings: AppSettings): string {
-  switch (settings.llmProvider) {
-    case 'ollama':
-      return settings.ollamaModel
-    case 'nvidia':
-      return settings.nvidiaModel
-    case 'deepseek':
-      return settings.deepseekModel
-    case 'custom':
-      return settings.customModel
-    case 'opencode-go':
-      return settings.opencodeGoModel
-    default:
-      return settings.openrouterModel
-  }
+  return llmProviderModel(settings, getLlmProvider(settings.llmProvider)?.id ?? 'openrouter')
 }
 
 export function llmProviderTitle(settings: AppSettings): string {
