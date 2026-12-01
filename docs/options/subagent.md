@@ -18,7 +18,7 @@ A **separate model (and provider)** the main chat agent can call for side work, 
 | **Vision** | `provider` + `model` | Image describe / `image_recall` when `enabled` |
 | **Coding** | `codingProvider` + `codingModel` | `coding_explore` and `run_coding_workers` when `codingEnabled` |
 
-Coding runs use the same providers as the main LLM tab (Ollama, OpenRouter, NVIDIA, DeepSeek, OpenCode Go, Custom — Custom with its own model but the Agent tab's endpoint, format and key), including provider locks for OpenRouter and the main LLM’s cloud API keys (including **OpenCode Go**).
+Coding runs use the same providers as the main LLM tab (Ollama, OpenRouter, NVIDIA, DeepSeek, OpenCode Go, Custom — each role picks one of your custom providers from the Agent tab, or follows the active one), including provider locks for OpenRouter and the main LLM’s cloud API keys (including **OpenCode Go**).
 
 
 Sub chat calls hardcode **temperature 0.2** and disable **thinking** where the API supports it. They do **not** inherit the main composer’s think level or temp.
@@ -50,6 +50,7 @@ All fields live under `settings.subAgent`:
 | `provider` / `model` | vision role, default provider `ollama`, model empty | A vision-capable model you choose; there is no default model, and a sub-agent call without one fails with "No sub-agent model selected" |
 | `codingProvider` / `codingModel` | coding role, model empty by default | Often a strong text model for tool loops. Also used by the prompt hint and chat titles, so its picker shows when either the coding sub-agent or the hint is on |
 | `openrouterProviderOnly` / `codingOpenrouterProviderOnly` | `string` | OpenRouter provider lock per role |
+| `customProviderId` / `codingCustomProviderId` | profile id, unset by default | Custom profile per role when the provider is Custom. Unset follows the profile the main chat has active; the coding role falls back to the vision role's profile. A removed profile clears it |
 | `outputTokens` | default **2048** | Max output; **not** shown in Options UI (forced on normalize) |
 | `contextTokens` | default **16384** | Context budget; **not** shown in Options UI |
 | `showAnalysisWindow` | `boolean`, default `true` | Show the **in-chat** analysis card (see below) |
@@ -61,6 +62,7 @@ All fields live under `settings.subAgent`:
 - Master toggles: enable vision SUB, enable **coding** SUB
 - Provider + model + pin chips for **vision** and **coding** (same pin model helpers as LLM tab)
 - OpenRouter provider-only when that provider is selected
+- **VISION_CUSTOM_PROVIDER** / **CODING_CUSTOM_PROVIDER** when the provider is Custom: one of your custom providers, or **Same as main chat**
 - **SHOW_ANALYSIS_IN_CHAT** — collapsible activity card in the message stream (not a floating window)
 
 ## Analysis card in chat

@@ -1288,6 +1288,13 @@ export type SubAgentConfig = {
   /** Explicit backend for codingModel. */
   codingProvider?: SubAgentProviderId
   /**
+   * Custom profile the vision model runs on when `provider` is 'custom'. Unset follows the
+   * profile the main chat has active.
+   */
+  customProviderId?: string
+  /** Custom profile for the coding model; unset falls back to `customProviderId`. */
+  codingCustomProviderId?: string
+  /**
    * OpenRouter provider slug lock for the vision model (provider.only, no fallbacks).
    * Kept in sync with `openrouterProviderByModel[model]` when provider is openrouter.
    */
@@ -1331,6 +1338,7 @@ export function subAgentConfigForRole(
     ...sub,
     model,
     provider: sub.codingProvider ?? sub.provider,
+    customProviderId: sub.codingCustomProviderId ?? sub.customProviderId,
     openrouterProviderOnly: sub.codingOpenrouterProviderOnly ?? sub.openrouterProviderOnly,
   }
 }
@@ -1538,6 +1546,11 @@ export type AppSettings = {
   customProviders: CustomProviderProfile[]
   /** Profile used while `llmProvider` is 'custom'. */
   activeCustomProviderId: string
+  /**
+   * Ids of removed profiles. Chats keep their model as `<profileId>:<model>`; without this, a
+   * ref to a removed profile would read as a legacy model name and go to another endpoint.
+   */
+  removedCustomProviderIds: string[]
   /** OpenCode Go (https://opencode.ai/zen/go/v1) — OpenAI-compatible chat models. */
   opencodeGoBaseUrl: string
   opencodeGoApiKey: string
@@ -1768,6 +1781,7 @@ export const defaults: AppSettings = {
   deepseekModel: 'deepseek-v4-pro',
   customProviders: [BLANK_CUSTOM_PROVIDER],
   activeCustomProviderId: CUSTOM_PROVIDER_LEGACY_ID,
+  removedCustomProviderIds: [],
   opencodeGoBaseUrl: 'https://opencode.ai/zen/go/v1',
   opencodeGoApiKey: '',
   opencodeGoModel: 'deepseek-v4-pro',
@@ -2200,9 +2214,12 @@ function legacyCustomProvider(s: AppSettings): CustomProviderProfile {
   }
 }
 
+/** Old enough removals stop mattering; the cap keeps the list from growing forever. */
+const REMOVED_CUSTOM_PROVIDER_IDS_MAX = 50
+
 function normalizeCustomProviders(
   s: AppSettings,
-): Pick<AppSettings, 'customProviders' | 'activeCustomProviderId'> {
+): Pick<AppSettings, 'customProviders' | 'activeCustomProviderId' | 'removedCustomProviderIds'> {
   const customProviders: CustomProviderProfile[] = []
   const seen = new Set<string>()
   const rawList: unknown[] = Array.isArray(s.customProviders) ? s.customProviders : []
@@ -2241,11 +2258,20 @@ function normalizeCustomProviders(
   // The Custom provider always has a target.
   if (customProviders.length === 0) customProviders.push({ ...BLANK_CUSTOM_PROVIDER })
   const active = trimmedString(s.activeCustomProviderId)
+  const rawRemoved: unknown[] = Array.isArray(s.removedCustomProviderIds)
+    ? s.removedCustomProviderIds
+    : []
+  const removedCustomProviderIds = [
+    ...new Set(rawRemoved.map((v) => customProviderSlug(trimmedString(v))).filter(Boolean)),
+  ]
+    .filter((id) => !seen.has(id))
+    .slice(-REMOVED_CUSTOM_PROVIDER_IDS_MAX)
   return {
     customProviders,
     activeCustomProviderId: customProviders.some((p) => p.id === active)
       ? active
       : customProviders[0].id,
+    removedCustomProviderIds,
   }
 }
 
@@ -2464,6 +2490,14 @@ export function normalizeSubAgent(s: AppSettings): AppSettings {
   const outputTokens = defaults.subAgent.outputTokens
   const contextTokens = defaults.subAgent.contextTokens
   const showAnalysisWindow = raw.showAnalysisWindow !== false
+  const profileIds = new Set((s.customProviders ?? []).map((p) => p.id))
+  // A removed profile falls back to the active one rather than to an endpoint that is gone.
+  const profileRef = (v: unknown): string | undefined => {
+    const id = trimmedString(v)
+    return id && profileIds.has(id) ? id : undefined
+  }
+  const customProviderId = profileRef(raw.customProviderId)
+  const codingCustomProviderId = profileRef(raw.codingCustomProviderId)
   return {
     ...s,
     subAgent: {
@@ -2474,6 +2508,8 @@ export function normalizeSubAgent(s: AppSettings): AppSettings {
       provider,
       codingModel,
       codingProvider,
+      ...(customProviderId ? { customProviderId } : {}),
+      ...(codingCustomProviderId ? { codingCustomProviderId } : {}),
       openrouterProviderOnly,
       codingOpenrouterProviderOnly,
       outputTokens,

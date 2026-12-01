@@ -3,6 +3,7 @@ import type { RunwareImageConfig } from '@/lib/runware'
 import type { ImageVisionCache } from '@/lib/imageVisionCache'
 import type {
   CustomLlmApiStyle,
+  CustomProviderProfile,
   SubAgentConfig,
   ToolsEnabled,
   TtsProvider,
@@ -102,6 +103,8 @@ export interface ExecCtx {
   customBaseUrl?: string
   customApiKey?: string
   customApiStyle?: CustomLlmApiStyle
+  /** All Custom profiles, for a sub-agent role pinned to one other than the active. */
+  customProviders?: CustomProviderProfile[]
   nvidiaBaseUrl?: string
   nvidiaApiKey?: string
   opencodeGoApiKey?: string

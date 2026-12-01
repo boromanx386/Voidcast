@@ -2,6 +2,7 @@ import type {
   ToolsEnabled,
   SubAgentConfig,
   CustomLlmApiStyle,
+  CustomProviderProfile,
   LlmThinkLevel,
   TtsProvider,
   VoiceMode,
@@ -83,6 +84,7 @@ export interface ChatWithToolsCommonParams {
   customBaseUrlForSubAgent?: string
   customApiKeyForSubAgent?: string
   customApiStyleForSubAgent?: CustomLlmApiStyle
+  customProvidersForSubAgent?: CustomProviderProfile[]
   nvidiaBaseUrlForSubAgent?: string
   nvidiaApiKeyForSubAgent?: string
   opencodeGoApiKeyForSubAgent?: string
@@ -140,6 +142,7 @@ export function buildToolExecutorOptions(
     customBaseUrl: params.customBaseUrlForSubAgent,
     customApiKey: params.customApiKeyForSubAgent,
     customApiStyle: params.customApiStyleForSubAgent,
+    customProviders: params.customProvidersForSubAgent,
     nvidiaBaseUrl: params.nvidiaBaseUrlForSubAgent,
     nvidiaApiKey: params.nvidiaApiKeyForSubAgent,
     opencodeGoApiKey: params.opencodeGoApiKeyForSubAgent,

@@ -160,6 +160,8 @@ export function addCustomProvider(
       llmProvider: 'custom',
       customProviders: [...kept, profile],
       activeCustomProviderId: id,
+      // A new profile that reuses a removed id takes over that id's old refs.
+      removedCustomProviderIds: (settings.removedCustomProviderIds ?? []).filter((r) => r !== id),
     },
   }
 }
@@ -186,6 +188,20 @@ export function removeCustomProvider(settings: AppSettings, id: string): AppSett
     pinnedModels: (settings.pinnedModels ?? []).filter(
       (pin) => !pinTargetsProfile(pin, settings, id),
     ),
+    removedCustomProviderIds: [
+      ...(settings.removedCustomProviderIds ?? []).filter((r) => r !== id),
+      id,
+    ],
+    // Sub-agent roles on this profile go back to following the active one.
+    subAgent: {
+      ...settings.subAgent,
+      customProviderId:
+        settings.subAgent.customProviderId === id ? undefined : settings.subAgent.customProviderId,
+      codingCustomProviderId:
+        settings.subAgent.codingCustomProviderId === id
+          ? undefined
+          : settings.subAgent.codingCustomProviderId,
+    },
   }
 }
 

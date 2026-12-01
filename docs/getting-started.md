@@ -93,7 +93,7 @@ In **Options → Agent**, open **LLM_PROVIDER** and choose **+ Add provider…**
 
 Custom requests go through the local tools server at `/api/custom-llm`, with the real base URL in an `x-voidcast-upstream` header. Servers without CORS headers therefore work, and so does a plain-HTTP server on another machine of your LAN: the renderer only ever talks to the loopback tools server. Voidcast also sends its volatile per-turn context merged onto the final user turn rather than as a trailing `system` message — which is exactly what local llama.cpp and Llama-3-style Jinja templates require.
 
-Only the model can differ between the main chat and a Custom sub-agent: both use the active custom provider's endpoint, format and key.
+A Custom sub-agent can use a different provider from the main chat: in **Options → Sub**, pick it under **CUSTOM_PROVIDER** (for example Groq for the main chat and a local LM Studio for coding). **Same as main chat** follows whichever provider the main chat has active.
 
 ## Three wire formats, not one
 

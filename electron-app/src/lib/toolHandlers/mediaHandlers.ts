@@ -302,6 +302,7 @@ export const handleImageRecall: ToolHandlerFn = async (args, ctx) => {
         customBaseUrl: ctx.customBaseUrl || '',
         customApiKey: ctx.customApiKey || '',
         customApiStyle: ctx.customApiStyle,
+        customProviders: ctx.customProviders,
         nvidiaBaseUrl: ctx.nvidiaBaseUrl || 'https://integrate.api.nvidia.com/v1',
         nvidiaApiKey: ctx.nvidiaApiKey || '',
         opencodeGoApiKey: ctx.opencodeGoApiKey || '',

@@ -13,6 +13,7 @@ import {
 } from '@/lib/cloudLlm'
 import { customLlmProxyBaseUrl, nvidiaApiBaseUrl, opencodeGoApiBaseUrl } from '@/lib/platform'
 import { assertSubAgentModel, normalizeBaseUrl } from '@/lib/settings'
+import { withCustomProfile } from '@/lib/llmProviders'
 import {
   openRouterProviderRoutingBody,
   postJsonWithRetry,
@@ -210,6 +211,7 @@ function cloudEndpoint(
   /** Wire format; OpenCode Go decides it per model, Custom from settings. */
   apiStyle: 'openai-chat' | 'anthropic-messages' | 'opencode-responses'
 } {
+  keys = withCustomProfile(keys, config.customProviderId)
   const providerOnly =
     provider === 'openrouter'
       ? openRouterProviderRoutingBody(config.openrouterProviderOnly)

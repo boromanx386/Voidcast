@@ -122,6 +122,7 @@ export function SubAgentEndpointPicker({
   label,
   provider,
   model,
+  customProviderId,
   openrouterProviderOnly,
   settings,
   setSettings,
@@ -134,6 +135,8 @@ export function SubAgentEndpointPicker({
   label: string
   provider: SubAgentProviderId
   model: string
+  /** Custom profile this role is set to; empty follows the active one. */
+  customProviderId: string
   openrouterProviderOnly: string
   settings: AppSettings
   setSettings: Dispatch<SetStateAction<AppSettings>>
@@ -220,15 +223,23 @@ export function SubAgentEndpointPicker({
     setModel(v, nextProvider)
   }
 
-  // Custom pins name their profile; the sub-agent uses the active one (see subAgentKeys).
-  const activeProfileId = activeCustomProvider(settings)?.id
+  const activeProfile = activeCustomProvider(settings)
+  const ownProfile = settings.customProviders.find((p) => p.id === customProviderId)
+  // Custom pins name their profile: the role's own one, else the active one it follows.
+  const profileId = ownProfile?.id ?? activeProfile?.id
   const scopedPinId = !model.trim()
     ? ''
     : provider === 'custom'
-      ? activeProfileId
-        ? toScopedPinnedId('custom', customModelRef(activeProfileId, model.trim()))
+      ? profileId
+        ? toScopedPinnedId('custom', customModelRef(profileId, model.trim()))
         : ''
       : toScopedPinnedId(llmProv, model)
+
+  const setCustomProfile = (id: string) => {
+    const value = id || undefined
+    if (role === 'vision') patchSubAgent(setSettings, { customProviderId: value })
+    else patchSubAgent(setSettings, { codingCustomProviderId: value })
+  }
 
   const cloudManualPlaceholder =
     provider === 'openrouter'
@@ -259,7 +270,7 @@ export function SubAgentEndpointPicker({
           <option value="nvidia">NVIDIA (cloud)</option>
           <option value="deepseek">DeepSeek (cloud)</option>
           <option value="opencode-go">OpenCode Go (cloud)</option>
-          <option value="custom">Custom (Options → Agent endpoint)</option>
+          <option value="custom">Custom (your providers from Options → Agent)</option>
         </select>
       </div>
 
@@ -445,6 +456,21 @@ export function SubAgentEndpointPicker({
       {provider === 'custom' && (
         <div className="form-group mb-0">
           <label className="form-label">
+            <span className="text-neon-cyan mr-2">◎</span> {label}_CUSTOM_PROVIDER
+          </label>
+          <select
+            className="form-select mb-3"
+            value={ownProfile?.id ?? ''}
+            onChange={(e) => setCustomProfile(e.target.value)}
+          >
+            <option value="">Same as main chat ({activeProfile?.name ?? 'Custom'})</option>
+            {settings.customProviders.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <label className="form-label">
             <span className="text-neon-cyan mr-2">◈</span> {label}_MODEL
           </label>
           {pinnedChips(pinsForProvider(pinned, llmProv), [], scopedPinId, handleTogglePin)}
@@ -463,8 +489,8 @@ export function SubAgentEndpointPicker({
             />
           </div>
           <p className="text-xs text-void-dim mt-2 font-mono leading-relaxed">
-            Uses the Custom base URL, API format and key from Options → Agent. Only the model can
-            differ from the main chat.
+            Uses the chosen provider's base URL, API format and key from Options → Agent. "Same as
+            main chat" follows whichever provider the main chat has active.
           </p>
         </div>
       )}
@@ -560,6 +586,7 @@ export function SubAgentOptionsPanel({
           label="VISION"
           provider={visionProvider}
           model={sub.model}
+          customProviderId={sub.customProviderId ?? ''}
           openrouterProviderOnly={sub.openrouterProviderOnly ?? ''}
           settings={settings}
           setSettings={setSettings}
@@ -615,6 +642,7 @@ export function SubAgentOptionsPanel({
           label="CODING"
           provider={codingProvider}
           model={sub.codingModel || sub.model}
+          customProviderId={sub.codingCustomProviderId ?? sub.customProviderId ?? ''}
           openrouterProviderOnly={sub.codingOpenrouterProviderOnly ?? ''}
           settings={settings}
           setSettings={setSettings}

@@ -1150,6 +1150,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
             customBaseUrlForSubAgent: activeCustomEndpointFields(turnSettings).customBaseUrl,
             customApiKeyForSubAgent: activeCustomEndpointFields(turnSettings).customApiKey,
             customApiStyleForSubAgent: activeCustomEndpointFields(turnSettings).customApiStyle,
+            customProvidersForSubAgent: turnSettings.customProviders,
             nvidiaBaseUrlForSubAgent: turnSettings.nvidiaBaseUrl,
             nvidiaApiKeyForSubAgent: turnSettings.nvidiaApiKey,
             opencodeGoApiKeyForSubAgent: turnSettings.opencodeGoApiKey,

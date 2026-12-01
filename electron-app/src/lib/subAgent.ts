@@ -21,6 +21,8 @@ import {
 import type { SubAgentWorkerMetrics } from './subAgentPanelState'
 import { customLlmProxyBaseUrl, nvidiaApiBaseUrl, opencodeGoApiBaseUrl } from './platform'
 import { customLlmRoute } from '@/lib/cloudLlm'
+import { withCustomProfile } from '@/lib/llmProviders'
+import type { CustomProviderProfile } from './settings'
 import {
   detectSubAgentProvider as detectSubAgentProviderId,
   type SubAgentProviderId,
@@ -89,6 +91,11 @@ export type SubAgentKeys = {
   customBaseUrl: string
   customApiKey: string
   customApiStyle?: CustomLlmApiStyle
+  /**
+   * Every Custom profile, so a role set to its own profile (`SubAgentConfig.customProviderId`)
+   * can reach it. The flat fields above are the active profile, the fallback.
+   */
+  customProviders?: CustomProviderProfile[]
   nvidiaBaseUrl: string
   nvidiaApiKey: string
   opencodeGoApiKey: string
@@ -600,6 +607,7 @@ export async function callSubAgentChat(opts: {
   maxTokens?: number
 }): Promise<string> {
   assertSubAgentModel(opts.config)
+  opts = { ...opts, keys: withCustomProfile(opts.keys, opts.config.customProviderId) }
   const provider = detectSubAgentProviderId(opts.config.model, opts.config.provider)
   const maxTokens = opts.maxTokens ?? opts.config.outputTokens ?? SUB_AGENT_DEFAULT_OUTPUT_TOKENS
   const ctxTokens = opts.config.contextTokens ?? SUB_AGENT_DEFAULT_CONTEXT_TOKENS
@@ -687,6 +695,7 @@ async function describeSingleImage(
   focus: string | undefined,
   signal?: AbortSignal,
 ): Promise<string> {
+  keys = withCustomProfile(keys, config.customProviderId)
   const provider = detectSubAgentProviderId(config.model, config.provider)
   const prompt = buildPrompt(userQuery, focus)
   const maxTokens = config.outputTokens ?? SUB_AGENT_DEFAULT_OUTPUT_TOKENS

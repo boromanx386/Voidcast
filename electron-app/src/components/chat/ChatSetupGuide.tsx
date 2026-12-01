@@ -152,6 +152,7 @@ function VisionStep({ app, finish }: StepProps) {
             label="VISION"
             provider={(sub.provider ?? 'ollama') as SubAgentProviderId}
             model={sub.model}
+            customProviderId={sub.customProviderId ?? ''}
             openrouterProviderOnly={sub.openrouterProviderOnly ?? ''}
             settings={settings}
             setSettings={setSettings}

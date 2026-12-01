@@ -21,6 +21,7 @@ export function subAgentKeysFromSettings(settings: AppSettings, sessionId: strin
     customBaseUrl: custom.customBaseUrl,
     customApiKey: custom.customApiKey,
     customApiStyle: custom.customApiStyle,
+    customProviders: settings.customProviders,
     nvidiaBaseUrl: settings.nvidiaBaseUrl,
     nvidiaApiKey: settings.nvidiaApiKey,
     opencodeGoApiKey: settings.opencodeGoApiKey,

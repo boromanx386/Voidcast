@@ -34,6 +34,7 @@ export type LlmModelSource = Pick<
 export type CustomProvidersSlice = {
   customProviders?: CustomProviderProfile[]
   activeCustomProviderId?: string
+  removedCustomProviderIds?: string[]
 }
 
 /**
@@ -98,6 +99,26 @@ export function customEndpointFields(
 }
 
 /** Flat fields of the active profile, for the narrow request slices. */
+/**
+ * Points the flat Custom endpoint fields at one profile, for callers (the sub-agent) that may run
+ * on a different profile than the main chat. An unknown or unset id keeps the fields as they are,
+ * which is the active profile.
+ */
+export function withCustomProfile<
+  T extends Partial<Omit<CustomEndpointFields, 'customModel'>> & {
+    customProviders?: CustomProviderProfile[]
+  },
+>(fields: T, profileId: string | null | undefined): T {
+  const profile = profileId ? fields.customProviders?.find((p) => p.id === profileId) : undefined
+  if (!profile) return fields
+  return {
+    ...fields,
+    customBaseUrl: profile.baseUrl,
+    customApiKey: profile.apiKey,
+    customApiStyle: profile.apiStyle,
+  }
+}
+
 export function activeCustomEndpointFields(settings: CustomProvidersSlice): CustomEndpointFields {
   return customEndpointFields(activeCustomProvider(settings))
 }
@@ -131,9 +152,12 @@ export function resolveCustomModelRef(
   const list = settings.customProviders ?? []
   const colon = id.indexOf(':')
   if (colon > 0) {
-    const profile = list.find((p) => p.id === id.slice(0, colon))
+    const prefix = id.slice(0, colon)
+    const profile = list.find((p) => p.id === prefix)
     const model = id.slice(colon + 1).trim()
     if (profile && model) return { profile, model }
+    // The profile was removed: nothing to send this to, rather than another endpoint.
+    if (!profile && settings.removedCustomProviderIds?.includes(prefix)) return null
   }
   const fallback = list.find((p) => p.id === LEGACY_ID) ?? activeCustomProvider(settings)
   return fallback ? { profile: fallback, model: id } : null
