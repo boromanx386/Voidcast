@@ -6,6 +6,7 @@ import { getChatComposerPlaceholder } from '@/components/chat/chatEmptyState'
 import { BrainIcon } from '@/components/icons/BrainIcon'
 import type { VoidcastApp } from '@/hooks/useVoidcastApp'
 import type { LlmThinkLevel } from '@/lib/settings'
+import { supportsMaxThinkLevel } from '@/lib/llmProviders'
 import type { AgentChatMode } from '@/types/chat'
 import { normalizeAgentChatMode } from '@/types/chat'
 
@@ -217,6 +218,10 @@ export function ChatComposer({ app }: Props) {
     { value: 'low', label: 'Low' },
     { value: 'medium', label: 'Medium' },
     { value: 'high', label: 'High' },
+    // Kept visible while selected, so a chat set to Max on another provider can be changed back.
+    ...(supportsMaxThinkLevel(settings) || activeThinkLevel === 'max'
+      ? [{ value: 'max' as const, label: 'Max' }]
+      : []),
     { value: 'on', label: 'On' },
   ]
   const effectiveThinkLevel = activeThinkLevel ?? settings.llmThinkLevel

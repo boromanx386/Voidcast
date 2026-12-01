@@ -237,7 +237,7 @@ export function responsesReasoningEffort(
 ): 'low' | 'medium' | 'high' | null {
   if (!thinkLevel || thinkLevel === 'off') return null
   if (thinkLevel === 'low') return 'low'
-  if (thinkLevel === 'high') return 'high'
+  if (thinkLevel === 'high' || thinkLevel === 'max') return 'high'
   return 'medium'
 }
 

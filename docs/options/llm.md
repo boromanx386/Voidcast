@@ -107,7 +107,9 @@ OpenCode Go serves its models over more than one protocol, and `openCodeGoApiSty
 
 ## Think level (`llmThinkLevel`)
 
-Type: `LlmThinkLevel = 'off' | 'low' | 'medium' | 'high' | 'on'`, default `'on'`.
+Type: `LlmThinkLevel = 'off' | 'low' | 'medium' | 'high' | 'max' | 'on'`, default `'on'`.
+
+`max` is offered only when the provider is a Custom endpoint set to the Messages (Anthropic) format, and is sent there as `output_config.effort: "max"`. Every other provider, including OpenCode Go's Messages models, receives it as `high`, so a chat left on `max` keeps working after a provider switch.
 
 Thinking-capable models default to thinking unless `think: false` is sent; OpenRouter/NVIDIA reasoning is shown in the UI when the level is not `off`.
 

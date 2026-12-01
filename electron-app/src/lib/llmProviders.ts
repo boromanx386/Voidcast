@@ -87,6 +87,15 @@ export function activeCustomProvider(settings: CustomProvidersSlice): CustomProv
   return list.find((p) => p.id === settings.activeCustomProviderId) ?? list[0] ?? null
 }
 
+/** True when the active provider takes the `max` think level: a Custom endpoint on Messages. */
+export function supportsMaxThinkLevel(
+  settings: CustomProvidersSlice & { llmProvider?: string },
+): boolean {
+  return (
+    settings.llmProvider === 'custom' && activeCustomProvider(settings)?.apiStyle === 'messages'
+  )
+}
+
 export function customEndpointFields(
   profile: CustomProviderProfile | null | undefined,
 ): CustomEndpointFields {

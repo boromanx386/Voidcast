@@ -349,7 +349,7 @@ describe('chats.create / chats.send', () => {
   test('a bad think level or a provider on a non-OpenRouter model is 400', async () => {
     const { d, startChat } = sendDeps(true)
     expect(
-      await handleControlRequest('chats.create', { text: 'x', think: 'max' }, d),
+      await handleControlRequest('chats.create', { text: 'x', think: 'ultra' }, d),
     ).toMatchObject({ status: 400 })
     expect(
       await handleControlRequest(

@@ -1,9 +1,9 @@
-import { normalizeBaseUrl, type LlmThinkLevel } from './settings'
+import { normalizeBaseUrl, standardThinkLevel, type LlmThinkLevel } from './settings'
 
 export function toOllamaThinkBodyValue(level: LlmThinkLevel): boolean | string {
   if (level === 'off') return false
   if (level === 'on') return true
-  return level
+  return standardThinkLevel(level)
 }
 
 export function isThinkingUiEnabled(level: LlmThinkLevel): boolean {

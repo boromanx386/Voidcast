@@ -26,7 +26,7 @@ export type ControlResult =
 export const CONTROL_TEXT_MAX_CHARS = 100_000
 const CONTROL_MODES: readonly AgentChatMode[] = ['agent', 'ask', 'plan', 'team']
 
-const CONTROL_THINK_LEVELS: readonly LlmThinkLevel[] = ['off', 'low', 'medium', 'high', 'on']
+const CONTROL_THINK_LEVELS: readonly LlmThinkLevel[] = ['off', 'low', 'medium', 'high', 'max', 'on']
 
 /** Per-turn overrides a caller can pass with create and send. */
 export type ControlTurnOptions = {

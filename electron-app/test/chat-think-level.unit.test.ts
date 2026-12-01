@@ -11,7 +11,7 @@ const LEGACY_DEFAULT = `You are Void, a highly intelligent, quick‑witted, and 
 
 describe('per-chat think level', () => {
   test('known levels pass, anything else follows the global default', () => {
-    for (const level of ['off', 'low', 'medium', 'high', 'on'] as const) {
+    for (const level of ['off', 'low', 'medium', 'high', 'max', 'on'] as const) {
       expect(normalizeChatThinkLevel(level)).toBe(level)
     }
     expect(normalizeChatThinkLevel(undefined)).toBeUndefined()

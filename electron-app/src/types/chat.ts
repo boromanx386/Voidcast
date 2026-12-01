@@ -25,7 +25,7 @@ export function isTeamChatMode(mode: AgentChatMode | string | undefined | null):
   return mode === 'team'
 }
 
-const CHAT_THINK_LEVELS = new Set<LlmThinkLevel>(['off', 'low', 'medium', 'high', 'on'])
+const CHAT_THINK_LEVELS = new Set<LlmThinkLevel>(['off', 'low', 'medium', 'high', 'max', 'on'])
 
 /** Per-chat think level override; undefined = follow the global `llmThinkLevel`. */
 export function normalizeChatThinkLevel(value: unknown): LlmThinkLevel | undefined {

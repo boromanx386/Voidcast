@@ -12,7 +12,7 @@ const USAGE = `Usage: node voidcast.mjs <command> [args]
   wait <id> [seconds]                     long-poll until idle (default 60, max 600)
   stop <id>
   create [--mode agent|ask|plan|team] [--project <dir>] [--model <provider:model>]
-         [--think off|low|medium|high|on] [--provider <openrouter-slug>] [--foreground] <text...>
+         [--think off|low|medium|high|max|on] [--provider <openrouter-slug>] [--foreground] <text...>
   send <id> [--think <level>] [--provider <slug>] [--foreground] <text...>
 Text may be "-" to read it from stdin.`;
 

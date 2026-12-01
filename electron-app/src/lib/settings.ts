@@ -1207,7 +1207,18 @@ const BLANK_CUSTOM_PROVIDER: CustomProviderProfile = {
 }
 
 /** Ollama `think` request + UI: off sends `think: false`; on = `true`; low/medium/high for GPT-OSS. */
-export type LlmThinkLevel = 'off' | 'low' | 'medium' | 'high' | 'on'
+/**
+ * `max` exists only on Anthropic's Messages format, and Voidcast offers it only for a Custom
+ * endpoint set to Messages. Every other path sends it as `high` (see `standardThinkLevel`).
+ */
+export type LlmThinkLevel = 'off' | 'low' | 'medium' | 'high' | 'max' | 'on'
+
+/** The level for a provider without `max`: everything stays, `max` becomes `high`. */
+export function standardThinkLevel<T extends LlmThinkLevel | undefined>(
+  level: T,
+): Exclude<T, 'max'> | 'high' {
+  return (level === 'max' ? 'high' : level) as Exclude<T, 'max'> | 'high'
+}
 
 /** UI shell: dystopian (neon/CRT), minimal (zinc/indigo), matrix (green/code rain), light (warm paper), blood-moon (crimson void), obsidian (neutral dark), terminal (amber CLI) */
 export type UiTheme =
@@ -2118,7 +2129,7 @@ function normalizeMcpTrustedProjectPaths(raw: unknown): string[] {
   return [...out].sort()
 }
 
-const LLM_THINK_LEVELS = new Set<LlmThinkLevel>(['off', 'low', 'medium', 'high', 'on'])
+const LLM_THINK_LEVELS = new Set<LlmThinkLevel>(['off', 'low', 'medium', 'high', 'max', 'on'])
 
 /** Remove settings from providers that are no longer supported. */
 function removeLegacyCrofAiSettings(s: AppSettings): AppSettings {

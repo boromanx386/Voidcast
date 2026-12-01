@@ -12,8 +12,7 @@ import {
   type CustomLlmRoute,
 } from '@/lib/cloudLlm'
 import { isElectron } from './platform'
-import type { LlmThinkLevel } from './settings'
-import { normalizeBaseUrl } from './settings'
+import { normalizeBaseUrl, standardThinkLevel, type LlmThinkLevel } from './settings'
 import type { CloudLlmApiStyle } from './cloudLlmPresets'
 import { openCodeGoApiStyle, rememberOpenCodeGoApiStyle } from './cloudLlmPresets'
 import { imageDetailForPrompt, resolveSendableImageMime, toDataImageUri } from './imageMime'
@@ -957,6 +956,17 @@ export function openCodeGoProtocolFallback(
 }
 
 /**
+ * The think level a request may carry. `max` reaches only a Custom Messages endpoint; every
+ * other wire format, OpenCode Go's Messages models included, gets `high`.
+ */
+export function wireThinkLevel(
+  level: LlmThinkLevel | undefined,
+  custom: Pick<CustomLlmRoute, 'apiStyle'> | undefined,
+): LlmThinkLevel | undefined {
+  return level === 'max' && custom?.apiStyle !== 'messages' ? standardThinkLevel(level) : level
+}
+
+/**
  * Entry point for one LLM chat turn, over whichever cloud wire format the provider needs.
  *
  * OpenCode Go does not publish which format a model speaks, so a model routed to
@@ -970,6 +980,8 @@ export async function streamOpenRouterChat(options: StreamOpenRouterChatParams):
   tool_calls: OpenRouterToolCall[]
   usage?: OllamaChatUsage
 }> {
+  const thinkLevel = wireThinkLevel(options.thinkLevel, options.custom)
+  if (thinkLevel !== options.thinkLevel) options = { ...options, thinkLevel }
   try {
     return await streamOpenRouterChatInner(options)
   } catch (error) {

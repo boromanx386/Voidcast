@@ -7,7 +7,11 @@ import {
   buildAnthropicMessagesBody,
   createAnthropicStreamState,
 } from '../src/lib/anthropicMessages'
-import type { OpenRouterMessage } from '../src/lib/openrouter'
+import { wireThinkLevel, type OpenRouterMessage } from '../src/lib/openrouter'
+import { supportsMaxThinkLevel } from '../src/lib/llmProviders'
+import { defaults } from '../src/lib/settings'
+import { toOllamaThinkBodyValue } from '../src/lib/ollama'
+import { responsesReasoningEffort } from '../src/lib/openResponses'
 
 const messages: OpenRouterMessage[] = [
   { role: 'user', content: 'hi' },
@@ -33,6 +37,46 @@ describe('buildAnthropicMessagesBody', () => {
         ANTHROPIC_DEFAULT_MAX_TOKENS,
       )
     }
+  })
+})
+
+describe('max think level', () => {
+  it('reaches a Custom Messages endpoint as effort max', () => {
+    const level = wireThinkLevel('max', { apiStyle: 'messages' })
+    const body = buildAnthropicMessagesBody({ model: 'm', messages, thinkLevel: level })
+    expect(body.output_config).toEqual({ effort: 'max' })
+  })
+
+  it('is sent as high everywhere else, OpenCode Go Messages models included', () => {
+    // OpenCode Go has no Custom route, so it is the `undefined` case.
+    for (const custom of [undefined, { apiStyle: 'chat-completions' as const }]) {
+      expect(wireThinkLevel('max', custom)).toBe('high')
+    }
+    const goBody = buildAnthropicMessagesBody({
+      model: 'minimax-m3',
+      messages,
+      thinkLevel: wireThinkLevel('max', undefined),
+    })
+    expect(goBody.output_config).toEqual({ effort: 'high' })
+    expect(responsesReasoningEffort('max')).toBe('high')
+    expect(toOllamaThinkBodyValue('max')).toBe('high')
+  })
+
+  it('leaves the other levels alone', () => {
+    for (const level of ['off', 'low', 'medium', 'high', 'on'] as const) {
+      expect(wireThinkLevel(level, undefined)).toBe(level)
+    }
+  })
+
+  it('is offered only for a Custom provider set to Messages', () => {
+    const profile = { ...defaults.customProviders[0]!, id: 'p1', apiStyle: 'messages' as const }
+    const custom = { ...defaults, customProviders: [profile], activeCustomProviderId: 'p1' }
+    expect(supportsMaxThinkLevel({ ...custom, llmProvider: 'custom' })).toBe(true)
+    expect(supportsMaxThinkLevel({ ...custom, llmProvider: 'opencode-go' })).toBe(false)
+    const chat = { ...profile, apiStyle: 'chat-completions' as const }
+    expect(
+      supportsMaxThinkLevel({ ...custom, customProviders: [chat], llmProvider: 'custom' }),
+    ).toBe(false)
   })
 })
 

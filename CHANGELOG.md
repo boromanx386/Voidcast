@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **Add provider**: Options → Agent → LLM_PROVIDER now lists your custom endpoints by name and ends with **+ Add provider…**, which opens a form with templates (LM Studio, Ollama's OpenAI route, llama.cpp, vLLM, OpenAI, Anthropic, Google Gemini, Groq, Mistral, xAI, Together AI, Other) and a **Test connection** button that lists the endpoint's models. You can keep several endpoints side by side, rename them, and remove them along with their pins. The model switcher and status bar show the provider's name instead of "Custom".
+- **Max think level**: a Custom provider set to the Messages (Anthropic) format offers **Max** in the composer's think menu and in Options → Agent → THINKING_LEVEL, sent as `effort: "max"`. Other providers, OpenCode Go included, never see it: a chat left on Max sends `high` there.
 - **Sub-agent on its own custom provider**: in Options → Sub, a vision or coding role set to Custom can pick which of your custom providers it runs on (for example Groq for the main chat, a local LM Studio for coding), or follow the main chat's.
 
 ### Changed

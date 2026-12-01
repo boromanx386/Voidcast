@@ -222,13 +222,18 @@ export function openAiToolsToAnthropic(tools: unknown): AnthropicTool[] | undefi
   return out.length ? out : undefined
 }
 
-/** Maps the app think level to output_config.effort for adaptive thinking. null = no thinking. */
+/**
+ * Maps the app think level to output_config.effort for adaptive thinking. null = no thinking.
+ * `max` passes through: callers send it only to a Custom Messages endpoint and clamp it for
+ * OpenCode Go, whose Messages models (MiniMax, Qwen) have no such level.
+ */
 export function anthropicThinkingEffort(
   thinkLevel: string | undefined,
-): 'low' | 'medium' | 'high' | null {
+): 'low' | 'medium' | 'high' | 'max' | null {
   if (!thinkLevel || thinkLevel === 'off') return null
   if (thinkLevel === 'low') return 'low'
   if (thinkLevel === 'high') return 'high'
+  if (thinkLevel === 'max') return 'max'
   return 'medium'
 }
 

@@ -9,7 +9,7 @@ import {
 import { NumericSettingInput } from '@/components/options/NumericSettingInput'
 import { CustomLlmFields } from '@/components/options/CustomLlmFields'
 import { AddCustomProviderForm } from '@/components/options/AddCustomProviderForm'
-import { isLlmProvider } from '@/lib/llmProviders'
+import { isLlmProvider, supportsMaxThinkLevel } from '@/lib/llmProviders'
 import {
   pinnedIdLabel,
   pinsForProvider,
@@ -830,6 +830,9 @@ export function LlmOptionsPanel({
           <option value="low">LOW — GPT-OSS / levels</option>
           <option value="medium">MEDIUM</option>
           <option value="high">HIGH</option>
+          {(supportsMaxThinkLevel(settings) || settings.llmThinkLevel === 'max') && (
+            <option value="max">MAX — Claude on a Custom Messages endpoint</option>
+          )}
           <option value="on">ON — think: true</option>
         </select>
         <p className="text-xs text-void-dim mt-1">
