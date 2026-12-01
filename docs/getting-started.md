@@ -89,11 +89,11 @@ The `custom` provider points the app at any endpoint you type in, in whichever o
 | OpenAI | `https://api.openai.com/v1` (Chat Completions or Responses) |
 | Anthropic | `https://api.anthropic.com/v1` (Messages) |
 
-Pick **Custom** in **Options → Agent**, choose the **CUSTOM_API_FORMAT**, paste the root into **CUSTOM_BASE_URL** (up to and including `/v1`; Voidcast appends `/chat/completions`, `/responses` or `/messages`), and put the model id into **CUSTOM_MODEL** — **Load models** fills suggestions from the endpoint's `GET /models`, and any id can be typed, so a self-hosted `--served-model-name` works. **CUSTOM_CONTEXT_TOKENS** (default 128 000) is the window the CTX meter and auto-compress use: Voidcast cannot look it up for an arbitrary endpoint.
+In **Options → Agent**, open **LLM_PROVIDER** and choose **+ Add provider…**. Pick a template (LM Studio, Ollama's OpenAI route, llama.cpp, vLLM, OpenAI, Anthropic, Google Gemini, Groq, Mistral, xAI, Together AI or Other) to fill in the base URL and format, give it a name, add a key if the endpoint wants one, and press **Test connection** to list its models. Added providers appear by name in the same list, and you can keep several. To edit one, pick it there: choose the **CUSTOM_API_FORMAT**, paste the root into **CUSTOM_BASE_URL** (up to and including `/v1`; Voidcast appends `/chat/completions`, `/responses` or `/messages`), and put the model id into **CUSTOM_MODEL** — **Load models** fills suggestions from the endpoint's `GET /models`, and any id can be typed, so a self-hosted `--served-model-name` works. **CUSTOM_CONTEXT_TOKENS** (default 128 000) is the window the CTX meter and auto-compress use: Voidcast cannot look it up for an arbitrary endpoint.
 
 Custom requests go through the local tools server at `/api/custom-llm`, with the real base URL in an `x-voidcast-upstream` header. Servers without CORS headers therefore work, and so does a plain-HTTP server on another machine of your LAN: the renderer only ever talks to the loopback tools server. Voidcast also sends its volatile per-turn context merged onto the final user turn rather than as a trailing `system` message — which is exactly what local llama.cpp and Llama-3-style Jinja templates require.
 
-Only the model can differ between the main chat and a Custom sub-agent: both use the one Custom endpoint, format and key.
+Only the model can differ between the main chat and a Custom sub-agent: both use the active custom provider's endpoint, format and key.
 
 ## Three wire formats, not one
 

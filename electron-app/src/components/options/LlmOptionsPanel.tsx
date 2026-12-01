@@ -8,6 +8,7 @@ import {
 } from '@/lib/cloudLlmPresets'
 import { NumericSettingInput } from '@/components/options/NumericSettingInput'
 import { CustomLlmFields } from '@/components/options/CustomLlmFields'
+import { AddCustomProviderForm } from '@/components/options/AddCustomProviderForm'
 import { isLlmProvider } from '@/lib/llmProviders'
 import {
   pinnedIdLabel,
@@ -96,6 +97,25 @@ type Props = {
   modelsError: string | null
 }
 
+// Provider select values: built-ins use their id, each Custom profile `custom:<profileId>`.
+const CUSTOM_OPTION_PREFIX = 'custom:'
+const ADD_PROVIDER_OPTION = '__add_provider__'
+
+function providerSelectValue(settings: AppSettings): string {
+  return settings.llmProvider === 'custom'
+    ? `${CUSTOM_OPTION_PREFIX}${settings.activeCustomProviderId}`
+    : settings.llmProvider
+}
+
+function applyProviderSelectValue(settings: AppSettings, value: string): AppSettings {
+  if (value.startsWith(CUSTOM_OPTION_PREFIX)) {
+    const id = value.slice(CUSTOM_OPTION_PREFIX.length)
+    if (!settings.customProviders.some((p) => p.id === id)) return settings
+    return { ...settings, llmProvider: 'custom', activeCustomProviderId: id }
+  }
+  return { ...settings, llmProvider: isLlmProvider(value) ? value : 'ollama' }
+}
+
 function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n))
 }
@@ -138,6 +158,8 @@ export function LlmOptionsPanel({
     [setSettings],
   )
 
+  const [addingProvider, setAddingProvider] = useState(false)
+
   const [orEndpoints, setOrEndpoints] = useState<OpenRouterModelEndpoint[] | null>(null)
   const [orEndpointsLoading, setOrEndpointsLoading] = useState(false)
   const [orEndpointsError, setOrEndpointsError] = useState<string | null>(null)
@@ -174,22 +196,42 @@ export function LlmOptionsPanel({
         </label>
         <select
           className="form-select"
-          value={settings.llmProvider}
-          onChange={(e) =>
-            setSettings((s) => ({
-              ...s,
-              llmProvider: isLlmProvider(e.target.value) ? e.target.value : 'ollama',
-            }))
-          }
+          value={addingProvider ? ADD_PROVIDER_OPTION : providerSelectValue(settings)}
+          onChange={(e) => {
+            const value = e.target.value
+            if (value === ADD_PROVIDER_OPTION) {
+              setAddingProvider(true)
+              return
+            }
+            setAddingProvider(false)
+            setSettings((s) => applyProviderSelectValue(s, value))
+          }}
         >
           <option value="ollama">Ollama (local)</option>
           <option value="openrouter">OpenRouter (cloud)</option>
           <option value="nvidia">NVIDIA (cloud)</option>
           <option value="deepseek">DeepSeek (cloud)</option>
           <option value="opencode-go">OpenCode Go (cloud)</option>
-          <option value="custom">Custom (any endpoint)</option>
+          {settings.customProviders.length > 0 && (
+            <optgroup label="Your providers">
+              {settings.customProviders.map((p) => (
+                <option key={p.id} value={`${CUSTOM_OPTION_PREFIX}${p.id}`}>
+                  {p.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <option value={ADD_PROVIDER_OPTION}>+ Add provider…</option>
         </select>
       </div>
+
+      {addingProvider && (
+        <AddCustomProviderForm
+          settings={settings}
+          setSettings={setSettings}
+          onDone={() => setAddingProvider(false)}
+        />
+      )}
 
       {/* Ollama URL */}
       {settings.llmProvider === 'ollama' && (
@@ -650,7 +692,7 @@ export function LlmOptionsPanel({
         </>
       )}
 
-      {settings.llmProvider === 'custom' && (
+      {settings.llmProvider === 'custom' && !addingProvider && (
         <CustomLlmFields
           settings={settings}
           setSettings={setSettings}

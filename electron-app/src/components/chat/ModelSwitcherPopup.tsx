@@ -14,6 +14,7 @@ import {
   pinnedIdLabel,
   toScopedPinnedId,
 } from '@/lib/pinnedModels'
+import { activeCustomProviderName, customProviderNameForRef } from '@/lib/customProviders'
 
 interface PinnedItem {
   id: string
@@ -56,6 +57,13 @@ export default function ModelSwitcherPopup({
   const [ollamaFetched, setOllamaFetched] = useState(false)
 
   const currentId = currentPinnedModelId(settings)
+
+  // Custom models carry the name the user gave their endpoint, not the generic "Custom".
+  const itemSourceLabel = (item: PinnedItem): string => {
+    if (item.provider !== 'custom') return providerLabel(item.provider)
+    const parsed = parsePinnedId(item.id)
+    return parsed ? customProviderNameForRef(settings, parsed.modelId) : providerLabel('custom')
+  }
   const pinned = settings.pinnedModels ?? []
 
   useEffect(() => {
@@ -193,7 +201,11 @@ export default function ModelSwitcherPopup({
       aria-label="Switch model"
     >
       <div className="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-void-dim">
-        {pinnedItems.length > 0 ? 'Pinned' : providerLabel(settings.llmProvider)}
+        {pinnedItems.length > 0
+          ? 'Pinned'
+          : settings.llmProvider === 'custom'
+            ? activeCustomProviderName(settings)
+            : providerLabel(settings.llmProvider)}
       </div>
 
       <div className="max-h-[240px] overflow-y-auto">
@@ -215,9 +227,7 @@ export default function ModelSwitcherPopup({
             >
               <span className="w-3.5 shrink-0 text-center">{active ? '✓' : ''}</span>
               <span className="truncate">{item.label}</span>
-              <span className="ml-auto shrink-0 text-void-dim">
-                ({providerLabel(item.provider)})
-              </span>
+              <span className="ml-auto shrink-0 text-void-dim">({itemSourceLabel(item)})</span>
             </button>
           )
         })}

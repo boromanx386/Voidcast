@@ -6,6 +6,7 @@ import {
   activeCustomProvider,
   updateCustomProvider,
 } from '@/lib/llmProviders'
+import { removeCustomProvider } from '@/lib/customProviders'
 import {
   CUSTOM_LLM_DEFAULT_CONTEXT_TOKENS,
   type AppSettings,
@@ -13,7 +14,11 @@ import {
   type CustomProviderProfile,
 } from '@/lib/settings'
 
-const STYLE_OPTIONS: Array<{ value: CustomLlmApiStyle; label: string; path: string }> = [
+export const CUSTOM_API_STYLE_OPTIONS: Array<{
+  value: CustomLlmApiStyle
+  label: string
+  path: string
+}> = [
   { value: 'chat-completions', label: 'OpenAI Chat Completions', path: '/chat/completions' },
   { value: 'responses', label: 'OpenAI Responses', path: '/responses' },
   { value: 'messages', label: 'Anthropic Messages', path: '/messages' },
@@ -35,8 +40,8 @@ type Props = {
 }
 
 /**
- * Options → Agent fields for the Custom provider: endpoint, wire format, key, model, context.
- * Edits the active profile.
+ * Options → Agent fields for one Custom provider profile: name, endpoint, wire format, key,
+ * model, context. Edits the active profile.
  */
 export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: Props) {
   const [models, setModels] = useState<string[]>([])
@@ -44,7 +49,10 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
   const [loadError, setLoadError] = useState('')
   const profile = activeCustomProvider(settings)
   const endpoint = activeCustomEndpointFields(settings)
-  const style = STYLE_OPTIONS.find((o) => o.value === endpoint.customApiStyle) ?? STYLE_OPTIONS[0]
+  const style =
+    CUSTOM_API_STYLE_OPTIONS.find((o) => o.value === endpoint.customApiStyle) ??
+    CUSTOM_API_STYLE_OPTIONS[0]
+  const canRemove = settings.customProviders.length > 1
 
   // Resolved inside the updater so a rename of the active profile in between cannot misdirect it.
   const patchProfile = (patch: Partial<Omit<CustomProviderProfile, 'id'>>) =>
@@ -72,8 +80,38 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
     }
   }
 
+  const removeProfile = () => {
+    if (!profile || !canRemove) return
+    if (!window.confirm(`Remove the provider "${profile.name}" and its pinned models?`)) return
+    setSettings((s) => removeCustomProvider(s, profile.id))
+  }
+
   return (
     <>
+      <div className="form-group">
+        <label className="form-label">
+          <span className="text-neon-purple mr-2">◇</span> PROVIDER_NAME
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            className="cyber-input flex-1"
+            value={profile?.name ?? ''}
+            onChange={(e) => patchProfile({ name: e.target.value })}
+            placeholder="LM Studio, Groq, ..."
+          />
+          <button
+            type="button"
+            className="cyber-btn text-xs disabled:opacity-40"
+            onClick={removeProfile}
+            disabled={!canRemove}
+            title={
+              canRemove ? 'Remove this provider' : 'The last custom provider cannot be removed'
+            }
+          >
+            Remove
+          </button>
+        </div>
+      </div>
       <div className="form-group">
         <label className="form-label">
           <span className="text-neon-purple mr-2">◇</span> CUSTOM_API_FORMAT
@@ -83,7 +121,7 @@ export function CustomLlmFields({ settings, setSettings, pinChips, pinButton }: 
           value={style.value}
           onChange={(e) => patchProfile({ apiStyle: e.target.value as CustomLlmApiStyle })}
         >
-          {STYLE_OPTIONS.map((o) => (
+          {CUSTOM_API_STYLE_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label} ({o.path})
             </option>

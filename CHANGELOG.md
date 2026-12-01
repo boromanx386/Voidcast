@@ -4,9 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Add provider**: Options → Agent → LLM_PROVIDER now lists your custom endpoints by name and ends with **+ Add provider…**, which opens a form with templates (LM Studio, Ollama's OpenAI route, llama.cpp, vLLM, OpenAI, Anthropic, Google Gemini, Groq, Mistral, xAI, Together AI, Other) and a **Test connection** button that lists the endpoint's models. You can keep several endpoints side by side, rename them, and remove them along with their pins. The model switcher and status bar show the provider's name instead of "Custom".
+
 ### Changed
 
-- **Custom endpoints are stored as profiles**: the Custom provider's base URL, key, model, API format and context window now live in a `customProviders` list with an active profile (`activeCustomProviderId`) instead of the flat `custom*` settings. This prepares adding more than one Custom endpoint; Options → Agent still shows one and edits the active profile. Saved settings move into a profile named "Custom" on load, with their key, and each profile's key is kept in the OS key store as `customProvider.<id>.apiKey`. Custom pins now name their profile (`custom:<profile>:<model>`); existing pins are rewritten on load, including models with a `:` such as `qwen:7b`.
+- **Custom endpoints are stored as profiles**: the Custom provider's base URL, key, model, API format and context window now live in a `customProviders` list with an active profile (`activeCustomProviderId`) instead of the flat `custom*` settings. Saved settings move into a profile named "Custom" on load, with their key, and each profile's key is kept in the OS key store as `customProvider.<id>.apiKey`. Custom pins now name their profile (`custom:<profile>:<model>`); existing pins are rewritten on load, including models with a `:` such as `qwen:7b`.
 
 ## [2.14.7] — 2026-11-28
 
