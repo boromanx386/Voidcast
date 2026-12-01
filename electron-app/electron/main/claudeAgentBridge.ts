@@ -50,7 +50,44 @@ const MAX_SESSIONS = 6
 // Claude may emit several tool calls in one response; collect the ones the SDK starts together.
 const TOOL_BATCH_MS = 60
 
-const MODELS = ['opus', 'sonnet', 'haiku', 'fable']
+// Used only when the SDK cannot be asked: Claude Code resolves these aliases itself.
+const FALLBACK_MODELS = ['opus', 'sonnet', 'haiku', 'fable']
+
+type ModelEntry = { id: string; display_name: string }
+let modelsCache: { at: number; list: ModelEntry[] } | null = null
+
+/**
+ * Real model ids the signed-in account offers (claude-opus-5-5, ...), from the SDK. It starts a
+ * `claude` process that never sends a prompt, so listing costs no tokens.
+ */
+async function listModels(): Promise<ModelEntry[]> {
+  if (modelsCache && Date.now() - modelsCache.at < 10 * 60_000) return modelsCache.list
+  const { sdk } = await loadSdk()
+  const idle = { [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => {}) }) }
+  const q = sdk.query({ prompt: idle, options: { tools: [], settingSources: [] } }) as ReturnType<
+    Sdk['query']
+  > & {
+    supportedModels(): Promise<
+      Array<{ value?: string; resolvedModel?: string; displayName?: string }>
+    >
+  }
+  try {
+    const seen = new Set<string>()
+    const list: ModelEntry[] = []
+    for (const m of await q.supportedModels()) {
+      const id = m.resolvedModel
+      // `default` is an alias row; the model's own row carries its real name.
+      if (m.value === 'default' || !id || seen.has(id)) continue
+      seen.add(id)
+      list.push({ id, display_name: m.displayName || id })
+    }
+    if (!list.length) throw new Error('no models')
+    modelsCache = { at: Date.now(), list }
+    return list
+  } finally {
+    q.close()
+  }
+}
 
 const PORT = 8799
 
@@ -620,10 +657,12 @@ export function startClaudeAgentBridge(): void {
   server = http.createServer((req, res) => {
     const url = (req.url || '').replace(/\/+$/, '')
     if (req.method === 'GET' && /\/models$/.test(url)) {
-      res.writeHead(200, { 'content-type': 'application/json' })
-      res.end(
-        JSON.stringify({ data: MODELS.map((id) => ({ id, type: 'model', display_name: id })) }),
-      )
+      listModels()
+        .catch(() => FALLBACK_MODELS.map((id) => ({ id, display_name: id })))
+        .then((list) => {
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ data: list.map((m) => ({ ...m, type: 'model' })) }))
+        })
       return
     }
     if (req.method !== 'POST' || !/\/messages$/.test(url)) {
