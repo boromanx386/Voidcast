@@ -7,7 +7,6 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/boromanx386/Voidcast?color=blue" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2b6cb0" alt="Platforms: Windows and Linux">
   <a href="https://github.com/boromanx386/Voidcast/releases"><img src="https://img.shields.io/github/downloads/boromanx386/Voidcast/total?color=2ea043" alt="Downloads"></a>
-  <img src="https://img.shields.io/badge/status-beta-orange" alt="Status: beta">
 </p>
 
 **A desktop coding agent that checks its own work — on your own keys.** Voidcast is a desktop AI agent (Electron + React + Python) that puts a multi-provider chat, a real coding agent, a browser it drives for you, and generative media tools in a single app. It runs on **your provider** — bring a key you already pay for (**OpenRouter**, **NVIDIA NIM**, **DeepSeek**, **OpenCode Go**, or **any endpoint** — OpenAI, Anthropic, LM Studio, vLLM — through **Custom**), or run models on your own hardware with **Ollama**. No account with us, no credits to buy, no markup, no telemetry.
