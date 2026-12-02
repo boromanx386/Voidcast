@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.15.1] — 2026-12-02
+
 ### Added
 
 - **Add provider**: Options → Agent → LLM_PROVIDER now lists your custom endpoints by name and ends with **+ Add provider…**, which opens a form with templates (LM Studio, Ollama's OpenAI route, llama.cpp, vLLM, OpenAI, Anthropic, Google Gemini, Groq, Mistral, xAI, Together AI, Other) and a **Test connection** button that lists the endpoint's models. You can keep several endpoints side by side, rename them, and remove them along with their pins. The model switcher and status bar show the provider's name instead of "Custom".
