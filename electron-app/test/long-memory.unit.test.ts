@@ -10,7 +10,8 @@ import {
   rankMemoriesForQuery,
   scoreMemoryForQuery,
 } from '../src/lib/longMemoryStorage'
-import type { LongMemoryItem } from '../src/types/longMemory'
+import { handleSaveMemory } from '../src/lib/toolHandlers/appHandlers'
+import { LONG_MEMORY_TEXT_MAX_CHARS, type LongMemoryItem } from '../src/types/longMemory'
 
 describe('long memory extraction parsing', () => {
   test('extractJsonArray parses fenced json payload', () => {
@@ -163,24 +164,57 @@ describe('long memory retrieval', () => {
     ).toHaveLength(1)
   })
 
-  test('an unrelated fact is not retrieved just for being important', () => {
-    const rows = [mem({ text: 'User owns a red bicycle.', importance: 1, confidence: 1 })]
+  test('a fact with no shared word is still included', () => {
+    // Serbian message, English memory: word matching used to drop it.
+    const rows = [mem({ kind: 'project', text: 'User builds the Voidcast desktop app.' })]
     expect(
-      rankMemoriesForQuery(rows, 'fix the electron build', { limit: 8, minConfidence: 0.3 }),
-    ).toHaveLength(0)
-  })
-
-  test('preferences apply to every query', () => {
-    const rows = [mem({ kind: 'preference', text: 'User prefers answers in Serbian.' })]
-    expect(
-      rankMemoriesForQuery(rows, 'fix the electron build', { limit: 8, minConfidence: 0.3 }),
+      rankMemoriesForQuery(rows, 'daj pogledaj šta imamo', { limit: 8, minConfidence: 0.3 }),
     ).toHaveLength(1)
   })
 
-  test('the prompt block drops whole items instead of cutting one', () => {
-    const rows = [mem({ text: 'a'.repeat(50) }), mem({ id: '2', text: 'b'.repeat(50) })]
+  test('preferences and constraints come before other kinds', () => {
+    const rows = [
+      mem({ id: 'f', text: 'User fixes the electron build often.', importance: 1, confidence: 1 }),
+      mem({ id: 'p', kind: 'preference', text: 'User prefers answers in Serbian.' }),
+      mem({ id: 'c', kind: 'constraint', text: 'User never wants a force push.' }),
+    ]
+    const ids = rankMemoriesForQuery(rows, 'fix the electron build', {
+      limit: 8,
+      minConfidence: 0.3,
+    }).map((m) => m.id)
+    expect(ids.slice(0, 2).sort()).toEqual(['c', 'p'])
+    expect(ids[2]).toBe('f')
+  })
+
+  test('low-confidence memories are still left out', () => {
+    const rows = [mem({ text: 'User maybe likes jazz.', confidence: 0.2 })]
+    expect(rankMemoriesForQuery(rows, 'jazz', { limit: 8, minConfidence: 0.3 })).toHaveLength(0)
+  })
+
+  test('the prompt block drops whole items and says how many were left out', () => {
+    const rows = [
+      mem({ text: 'a'.repeat(50) }),
+      mem({ id: '2', text: 'b'.repeat(50) }),
+      mem({ id: '3', text: 'c'.repeat(50) }),
+    ]
     const out = formatLongMemoryContext(rows, 80)
-    expect(out).toBe(`- 1. [fact] ${'a'.repeat(50)}`)
+    expect(out).toBe(`- 1. [fact] ${'a'.repeat(50)}\n(2 more memories not shown: over budget)`)
+  })
+
+  test('the prompt block has no note when everything fits', () => {
+    const out = formatLongMemoryContext([mem({ text: 'User is called Bora.' })])
+    expect(out).toBe('- 1. [fact] User is called Bora.')
+  })
+})
+
+describe('save_memory tool', () => {
+  test('an over-long text is refused with its length, not cut', async () => {
+    const out = await handleSaveMemory(
+      { kind: 'fact', text: `User ${'x'.repeat(LONG_MEMORY_TEXT_MAX_CHARS)}` },
+      {} as never,
+    )
+    expect(out).toContain('Error: memory not saved')
+    expect(out).toContain(`${LONG_MEMORY_TEXT_MAX_CHARS + 5} characters`)
   })
 })
 

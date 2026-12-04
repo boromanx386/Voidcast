@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **Slow first prompt after a restart**: the first message used to wait several seconds before the model started, while every enabled MCP server was launched (a `uvx` server can take 6 s or more). Voidcast now connects the global MCP servers in the background as soon as the app opens, so the first turn finds them ready.
+- **Long-term memory went missing from chats**: memories other than preferences and constraints were only sent when your message shared a word with them, so a Serbian message never matched an English memory. Every memory is now sent in every turn (preferences and constraints first), the prompt block grew from 1200 to 4000 characters, and when memories do not fit the prompt says how many were left out instead of dropping them silently.
+- **`save_memory` cut long texts silently**: a text over 400 characters was stored cut off mid-sentence. The tool now refuses it with the length, so the agent shortens it and saves again.
 
 ## [2.15.1] — 2026-12-02
 

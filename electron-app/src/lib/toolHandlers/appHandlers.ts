@@ -4,6 +4,7 @@ import { sanitizeCandidate } from '@/lib/longMemoryExtract'
 import { upsertMemories } from '@/lib/longMemoryStorage'
 import { parseToolValueAsString } from '@/lib/toolHandlers/helpers'
 import type { ToolHandlerFn, ToolHandlerRegistry } from '@/lib/toolExecTypes'
+import { LONG_MEMORY_TEXT_MAX_CHARS } from '@/types/longMemory'
 
 export const handleEnterPlanMode: ToolHandlerFn = async (_args, ctx) => {
   if (ctx.agentMode === 'team') {
@@ -47,10 +48,19 @@ export const handleReadSkill: ToolHandlerFn = async (args, ctx) => {
 }
 
 export const handleSaveMemory: ToolHandlerFn = async (args) => {
+  const text = parseToolValueAsString(args.text).trim().replace(/\s+/g, ' ')
+  // Refuse rather than cut: a silently truncated memory loses its ending and nobody notices.
+  if (text.length > LONG_MEMORY_TEXT_MAX_CHARS) {
+    return (
+      `Error: memory not saved. The text is ${text.length} characters, the limit is ` +
+      `${LONG_MEMORY_TEXT_MAX_CHARS}. Shorten it to one short sentence about the user and call ` +
+      'save_memory again. Project plans and notes belong in the repository, not in memory.'
+    )
+  }
   // Same filter as the extract flow, so the agent cannot store secret-shaped values.
   const candidate = sanitizeCandidate({
     kind: parseToolValueAsString(args.kind).trim() || 'fact',
-    text: parseToolValueAsString(args.text),
+    text,
     tags: Array.isArray(args.tags) ? args.tags : [],
     importance: args.importance,
     confidence: 0.8,

@@ -1,5 +1,9 @@
 import { makeUuidV4 } from '@/lib/runwareUuid'
-import type { LongMemoryCandidate, LongMemoryItem } from '@/types/longMemory'
+import {
+  LONG_MEMORY_TEXT_MAX_CHARS,
+  type LongMemoryCandidate,
+  type LongMemoryItem,
+} from '@/types/longMemory'
 
 const DB_NAME = 'voidcast-long-memory-v1'
 const STORE = 'long_memories'
@@ -122,7 +126,7 @@ export function mergeMemoryCandidates(
   for (const row of existing) byKey.set(memoryKey(row.text), row)
   const out = new Map<string, LongMemoryItem>()
   for (const c of candidates) {
-    const text = normalizeText(c.text).slice(0, 400)
+    const text = normalizeText(c.text).slice(0, LONG_MEMORY_TEXT_MAX_CHARS)
     if (!text) continue
     const key = memoryKey(text)
     const prev = out.get(key) ?? byKey.get(key)
@@ -186,7 +190,11 @@ export async function updateMemoryText(id: string, text: string): Promise<void> 
     req.onsuccess = () => {
       const row = req.result as LongMemoryItem | undefined
       if (!row) return resolve()
-      store.put({ ...row, text: text.slice(0, 400), updatedAt: Date.now() })
+      store.put({
+        ...row,
+        text: text.slice(0, LONG_MEMORY_TEXT_MAX_CHARS),
+        updatedAt: Date.now(),
+      })
       resolve()
     }
     req.onerror = () => reject(req.error ?? new Error('IndexedDB update failed'))
@@ -283,10 +291,15 @@ export async function applyMemoryDeletes(
   await txDone(tx)
 }
 
+function isAlwaysOnKind(m: Pick<LongMemoryItem, 'kind'>): boolean {
+  return m.kind === 'preference' || m.kind === 'constraint'
+}
+
 /**
- * Preferences and constraints shape every answer, so they are always eligible. Other kinds
- * must share at least one word with the query; importance alone used to let unrelated
- * memories through.
+ * Orders memories for the prompt; nothing is filtered out for lacking a shared word. Memory is
+ * a short profile of the user meant for every chat, and word matching failed whenever the
+ * user wrote in another language than the stored text. Preferences and constraints come
+ * first, the query only reorders within a group.
  */
 export function rankMemoriesForQuery(
   memories: LongMemoryItem[],
@@ -296,19 +309,19 @@ export function rankMemoriesForQuery(
   const now = opts.now ?? Date.now()
   return memories
     .filter((m) => m.confidence >= opts.minConfidence)
-    .filter(
-      (m) => m.kind === 'preference' || m.kind === 'constraint' || memoryRelevance(query, m) > 0,
-    )
-    .map((m) => ({ m, score: scoreMemoryForQuery(query, m, now) }))
-    .sort((a, b) => b.score - a.score)
+    .map((m) => ({ m, always: isAlwaysOnKind(m), score: scoreMemoryForQuery(query, m, now) }))
+    .sort((a, b) => Number(b.always) - Number(a.always) || b.score - a.score)
     .slice(0, Math.max(1, opts.limit))
     .map((x) => x.m)
 }
 
-/** Prompt block for retrieved memories; drops whole items rather than cutting one mid-text. */
+/**
+ * Prompt block for memories; drops whole items rather than cutting one mid-text, and says how
+ * many were left out so the gap is visible instead of silent.
+ */
 export function formatLongMemoryContext(
   memories: LongMemoryItem[],
-  maxChars = 1200,
+  maxChars = 4000,
 ): string | undefined {
   const lines: string[] = []
   let used = 0
@@ -318,7 +331,12 @@ export function formatLongMemoryContext(
     lines.push(line)
     used += line.length + 1
   }
-  return lines.length > 0 ? lines.join('\n') : undefined
+  if (lines.length === 0) return undefined
+  const omitted = memories.length - lines.length
+  if (omitted > 0) {
+    lines.push(`(${omitted} more ${omitted === 1 ? 'memory' : 'memories'} not shown: over budget)`)
+  }
+  return lines.join('\n')
 }
 
 export async function searchMemories(params: {
@@ -327,7 +345,7 @@ export async function searchMemories(params: {
   minConfidence?: number
 }): Promise<LongMemoryItem[]> {
   return rankMemoriesForQuery(await listMemories(1500), params.query, {
-    limit: params.limit ?? 8,
+    limit: params.limit ?? 100,
     minConfidence: clamp01(params.minConfidence, 0.25),
   })
 }

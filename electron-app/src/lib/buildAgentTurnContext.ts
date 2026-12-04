@@ -373,7 +373,7 @@ export async function buildAgentTurnContext(
   const retrievedLongMemory = activeSessionUseLongMemory
     ? await searchMemories({
         query: [text, hiddenContextSummary].filter(Boolean).join('\n'),
-        limit: 8,
+        limit: 100,
         minConfidence: 0.35,
       })
     : []

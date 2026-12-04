@@ -269,7 +269,7 @@ export function buildOllamaMessages(
   const memorySection = longTermMemory
     ? tagSection(
         'long_term_memory',
-        `Relevant long-term user memory (do not quote verbatim unless asked):\n${longTermMemory}`,
+        `Long-term user memory (do not quote verbatim unless asked):\n${longTermMemory}`,
       )
     : ''
   // Cache-friendly ordering: byte-identical STABLE prefix first (system + tools),

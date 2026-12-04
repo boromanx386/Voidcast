@@ -51,8 +51,8 @@ Meant for simple, lasting facts about you that every chat should know: what to c
 - **Use long memory in active chat** — `activeSessionUseLongMemory` (chat-level toggle, not part of `AppSettings`; backed by `useLongMemoryInActiveChat`/`onToggleUseLongMemoryInActiveChat`). Controls whether the current chat retrieves long-term memories.
 - **Default for new chats** — see `longMemoryDefaultEnabled` in the LLM tab; the General tab manages the *current session* toggle and the stored memories.
 - **Memory list** — `longMemories` (`LongMemoryItem[]`). You can edit an entry’s text (`onUpdateLongMemory`) or delete it (`onDeleteLongMemory`). Long-term memories are surfaced to the agent in later conversations.
-- **Saved by the agent** — when you ask it to remember something, the agent calls `save_memory` (`text`, `kind`, `importance`, `tags`). Secret-looking values are refused, and a text that is already stored is refreshed instead of saved twice.
-- **Retrieval** — each turn picks up to 8 memories. Preferences and constraints are always eligible; other kinds must share a word with your message. Matching is by whole words, including Serbian letters and Cyrillic.
+- **Saved by the agent** — when you ask it to remember something, the agent calls `save_memory` (`text`, `kind`, `importance`, `tags`). Secret-looking values are refused, a text over 400 characters is refused (not cut) so the agent shortens it, and a text that is already stored is refreshed instead of saved twice.
+- **What goes in the prompt** — memory is meant as a short profile of you (name, language, how you like to work), so every memory goes into every turn; nothing is filtered by matching words. Preferences and constraints come first, then the rest by importance and recency. The block is capped at 4000 characters; if memories do not fit, the prompt says how many were left out. Memories below 0.35 confidence are skipped.
 
 ## PDF Output Directory
 

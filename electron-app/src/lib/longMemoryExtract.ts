@@ -5,7 +5,11 @@ import {
 } from '@/lib/cloudLlm'
 import { ollamaMessagesToOpenRouter, streamOpenRouterChat } from '@/lib/openrouter'
 import type { CustomLlmApiStyle, LlmProvider } from '@/lib/settings'
-import type { LongMemoryCandidate, LongMemoryKind } from '@/types/longMemory'
+import {
+  LONG_MEMORY_TEXT_MAX_CHARS,
+  type LongMemoryCandidate,
+  type LongMemoryKind,
+} from '@/types/longMemory'
 
 type Turn = { role: 'user' | 'assistant'; content: string }
 
@@ -170,7 +174,7 @@ export function sanitizeCandidate(raw: unknown): LongMemoryCandidate | null {
   if (confidence < 0.35) return null
   return {
     kind,
-    text: text.slice(0, 400),
+    text: text.slice(0, LONG_MEMORY_TEXT_MAX_CHARS),
     tags,
     importance: Math.max(0, Math.min(1, importance)),
     confidence: Math.max(0, Math.min(1, confidence)),
