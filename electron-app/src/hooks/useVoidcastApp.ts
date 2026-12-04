@@ -14,6 +14,7 @@ import type { CodingContextMemo } from '@/lib/codingContextMemo'
 import { handleControlRequest } from '@/lib/controlApi'
 import { createControlDriver } from '@/lib/controlDriver'
 import { isElectron } from '@/lib/platform'
+import { ensureMcpToolsCached } from '@/lib/mcpTools'
 import { runtimeKeyForSession, sessionAgentStore } from '@/lib/sessionAgentStore'
 import { stopSessionRun } from '@/lib/sessionRunControl'
 import { generatePromptHint } from '@/lib/promptHint'
@@ -321,6 +322,21 @@ export function useVoidcastApp() {
   useEffect(() => {
     void loadOllamaModels()
   }, [loadOllamaModels])
+
+  // Stdio MCP servers can take seconds to start (uvx resolves packages on every launch) and
+  // the first turn waits for all of them, so connect the global ones while the user types.
+  // Later turns reuse the healthy servers; a project chat only adds its own config on top.
+  const mcpWarmupRef = useRef(false)
+  useEffect(() => {
+    if (mcpWarmupRef.current || !settings.mcpEnabled || !isElectron()) return
+    mcpWarmupRef.current = true
+    void ensureMcpToolsCached(
+      undefined,
+      settings.mcpServerEnabled,
+      false,
+      settings.mcpTrustedProjectPaths,
+    )
+  }, [settings.mcpEnabled, settings.mcpServerEnabled, settings.mcpTrustedProjectPaths])
 
   useEffect(() => {
     if (screen === 'options' && (optionsTab === 'llm' || optionsTab === 'subAgent')) {

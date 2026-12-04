@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Slow first prompt after a restart**: the first message used to wait several seconds before the model started, while every enabled MCP server was launched (a `uvx` server can take 6 s or more). Voidcast now connects the global MCP servers in the background as soon as the app opens, so the first turn finds them ready.
+
 ## [2.15.1] — 2026-12-02
 
 ### Added
