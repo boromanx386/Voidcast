@@ -44,6 +44,10 @@ import {
 } from './controlServer'
 import { scrapePublicUrlToText } from './scrape'
 import { startClaudeAgentBridge, stopClaudeAgentBridge } from './claudeAgentBridge'
+import {
+  startOpenAiSubscriptionBridge,
+  stopOpenAiSubscriptionBridge,
+} from './openaiSubscriptionBridge'
 import { createSecretStore } from './secretStore'
 import { registerBrowserIpc } from './browser/ipc'
 import {
@@ -935,12 +939,14 @@ app.on('will-quit', () => {
   killTrackedToolsServerSync()
   void mcpManager.stopAll()
   stopClaudeAgentBridge()
+  stopOpenAiSubscriptionBridge()
   globalShortcut.unregisterAll()
 })
 
 app.whenReady().then(() => {
   void ensureToolsServerRunning()
   startClaudeAgentBridge()
+  startOpenAiSubscriptionBridge()
   void pruneChatAttachments()
   createWindow()
   createTray()
