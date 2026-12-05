@@ -182,6 +182,57 @@ describe('Think level on Chat Completions', () => {
     })
     expect(sentBody(fetchMock).reasoning).toEqual(expected)
   })
+
+  it('turns thinking off on OpenCode Go chat with reasoning_effort only', async () => {
+    const fetchMock = vi.fn(async () => sse(REPLY['chat-completions']))
+    fetchMock.mockImplementationOnce(
+      async () =>
+        new Response('{"error":{"message":"invalid reasoning_effort: none"}}', { status: 400 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const out = await streamOpenRouterChat({
+      baseUrl: 'https://opencode.ai/zen/go/v1',
+      apiKey: 'sk-go',
+      model: 'kimi-k2.6',
+      thinkLevel: 'off',
+      messages: [{ role: 'user', content: 'hello' }],
+      onDelta: () => undefined,
+    })
+    expect(out.content).toBe('hi')
+    const first = sentBody(fetchMock, 0)
+    expect(first.reasoning_effort).toBe('none')
+    expect(first).not.toHaveProperty('chat_template_kwargs')
+    expect(first).not.toHaveProperty('thinking')
+    expect(sentBody(fetchMock, 1)).not.toHaveProperty('reasoning_effort')
+  })
+
+  it('turns thinking off on Responses and drops it once if rejected', async () => {
+    const fetchMock = vi.fn(async () => sse(REPLY.responses))
+    fetchMock.mockImplementationOnce(
+      async () =>
+        new Response('{"error":{"message":"Unsupported value: reasoning.effort none"}}', {
+          status: 400,
+        }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const cfg = customConfig('responses')
+    const call = () =>
+      streamOpenRouterChat({
+        baseUrl: cfg.baseUrl,
+        apiKey: cfg.apiKey,
+        model: 'old-gpt',
+        custom: cfg.custom,
+        thinkLevel: 'off',
+        messages: [{ role: 'user', content: 'hello' }],
+        onDelta: () => undefined,
+      })
+    expect((await call()).content).toBe('hi')
+    expect(sentBody(fetchMock, 0).reasoning).toEqual({ effort: 'none' })
+    expect(sentBody(fetchMock, 1)).not.toHaveProperty('reasoning')
+    await call()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(sentBody(fetchMock, 2)).not.toHaveProperty('reasoning')
+  })
 })
 
 describe('Custom model list', () => {

@@ -844,6 +844,15 @@ async function streamOpenCodeResponses(
     thinkLevel: options.thinkLevel,
     maxTokens: options.maxTokens,
   })
+  // Leaving `reasoning` out runs the model on its default effort, which is not zero. `none`
+  // turns it off on current GPT models; an older one that rejects it gets the request
+  // again without it and is remembered (THINKING_REJECTED).
+  const thinkingKey = `${options.custom?.upstream ?? root}|${options.model}|responses`
+  let thinkingOffSent = false
+  if (options.thinkLevel === 'off' && !THINKING_REJECTED.has(thinkingKey)) {
+    body.reasoning = { effort: 'none' }
+    thinkingOffSent = true
+  }
   const headers = {
     ...responsesHeaders({
       apiKey: options.apiKey,
@@ -883,6 +892,21 @@ async function streamOpenCodeResponses(
     if (fallbackMax !== null) {
       body = { ...body, max_output_tokens: fallbackMax }
       fallbackIdx++
+      continue
+    }
+    if (
+      thinkingOffSent &&
+      (res.status === 400 || res.status === 422) &&
+      THINKING_REJECTION_RE.test(err.text || '')
+    ) {
+      thinkingOffSent = false
+      THINKING_REJECTED.add(thinkingKey)
+      body = { ...body }
+      delete body.reasoning
+      console.warn(
+        `[voidcast] ${who.label} ${options.model} rejected reasoning; retrying without it`,
+      )
+      attempt--
       continue
     }
     if (!RETRYABLE_STATUS.has(res.status)) throw new Error(lastErr)
@@ -1097,16 +1121,18 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
       if (extra) Object.assign(body, extra)
       if (options.tools !== undefined) body.tools = options.tools
       if (isDeepSeekApi(root)) applyDeepSeekThinkingBody(body, options.thinkLevel)
-      // OpenCode Go: honor THINKING_LEVEL without the Anthropic-only `thinking`
-      // field (the zen/go gateway strictly rejects unknown fields:
-      // json: unknown field "thinking"). Omit everything when set to 'off'.
+      const keysBeforeThinking = new Set(Object.keys(body))
+      // OpenCode Go: only `reasoning_effort`. The gateway rejects unknown fields
+      // (json: unknown field "thinking"), so no `thinking` or template kwargs. `none` is
+      // the only way to turn a thinking model off; a model that refuses it falls back
+      // through THINKING_REJECTED like any other.
       if (isOpenCodeGo && options.thinkLevel !== undefined) {
         const effort = options.thinkLevel === 'on' ? 'medium' : options.thinkLevel
-        if (effort === 'low' || effort === 'medium' || effort === 'high') {
+        if (effort === 'off') body.reasoning_effort = 'none'
+        else if (effort === 'low' || effort === 'medium' || effort === 'high') {
           body.reasoning_effort = effort
         }
       }
-      const keysBeforeThinking = new Set(Object.keys(body))
       if (options.custom) applyCustomReasoningBody(body, options)
       if (apiLabel === 'OpenRouter') {
         const reasoning = openRouterReasoningBody(options.thinkLevel)
