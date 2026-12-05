@@ -67,6 +67,36 @@ describe('summarizeCodingTurnEvidence', () => {
     expect(label).not.toContain('nvidia-smi')
   })
 
+  it('keeps the tail of long command output even after a long command', () => {
+    const cmd = `curl -s -X POST https://example.test/api/submit -H "User-Agent: x" ${'--data a=1 '.repeat(20)}`
+    const output = `${'noise line\n'.repeat(80)}{"accepted":true,"task":"MATH-3"}\n[exit 0]`
+    let log = emptyCodingTurnLog()
+    log = recordCodingToolInTurnLog(log, 'execute_command', { command: cmd }, `$ ${cmd}\n${output}`)
+    const detail = summarizeCodingTurnEvidence(log).commandSummaries[0]
+    expect(detail).toContain('curl -s -X POST')
+    expect(detail).toContain('noise line')
+    expect(detail).toContain('{"accepted":true,"task":"MATH-3"}')
+    expect(detail).toContain(' … ')
+    expect(detail).not.toContain('[exit 0]')
+    expect(detail.length).toBeLessThanOrEqual(312)
+  })
+
+  it('keeps the six most recent commands, in order', () => {
+    let log = emptyCodingTurnLog()
+    for (let i = 1; i <= 9; i++) {
+      log = recordCodingToolInTurnLog(
+        log,
+        'execute_command',
+        { command: `echo ${i}` },
+        `$ echo ${i}\n${i}`,
+      )
+    }
+    const ev = summarizeCodingTurnEvidence(log)
+    expect(ev.commandSummaries).toHaveLength(6)
+    expect(ev.commandSummaries[0]).toBe('echo 4 → OK: 4')
+    expect(ev.commandSummaries[5]).toBe('echo 9 → OK: 9')
+  })
+
   it('records git_stash push as git mutation', () => {
     let log = emptyCodingTurnLog()
     log = recordCodingToolInTurnLog(log, 'git_stash', { action: 'push' }, 'stash@{0}: wip')

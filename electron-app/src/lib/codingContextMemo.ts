@@ -174,7 +174,13 @@ export type CodingProjectSnapshot = Pick<
 >
 
 const PROJECT_MEMO_STORAGE_KEY = 'voidcast-coding-project-memo-v1'
-const COMMAND_SNIPPET_MAX = 150
+/** Output kept per command: head + tail, because statuses ("accepted", exit codes) sit at the end. */
+const COMMAND_SNIPPET_MAX = 200
+const COMMAND_SNIPPET_HEAD = 80
+/** Command text in a turn event; long pipelines would otherwise eat the whole output budget. */
+const COMMAND_DETAIL_CMD_MAX = 100
+const TURN_EVENT_DETAIL_MAX = 220
+const COMMAND_EVENT_DETAIL_MAX = COMMAND_DETAIL_CMD_MAX + COMMAND_SNIPPET_MAX + 12
 /** ~450–500 tokens; keep the next-prompt digest compact. */
 export const CODING_TURN_SUMMARY_MAX_CHARS = 1800
 const CODING_TURN_LOG_MAX_EVENTS = 40
@@ -206,7 +212,7 @@ export type CodingTurnEvidence = {
 }
 
 const EVIDENCE_MAX_PATHS = 8
-const EVIDENCE_MAX_COMMANDS = 3
+const EVIDENCE_MAX_COMMANDS = 6
 const EVIDENCE_MAX_GIT = 3
 
 /** Git log lines that mutate repo state (not status/diff/log/show). */
@@ -245,7 +251,8 @@ export function summarizeCodingTurnEvidence(log: CodingTurnLog): CodingTurnEvide
     .concat(uniqueDetails(events, 'workers', EVIDENCE_MAX_PATHS))
   const uniqueFilePaths = [...new Set(filePaths)].slice(0, EVIDENCE_MAX_PATHS)
 
-  const commandSummaries = uniqueDetails(events, 'command', EVIDENCE_MAX_COMMANDS)
+  // Latest commands: after a "continue" the end state of the turn matters more than its start.
+  const commandSummaries = uniqueDetails(events, 'command', EVIDENCE_MAX_COMMANDS, true)
   const gitSummaries = events
     .filter((e) => e.kind === 'git' && isGitMutationDetail(e.detail))
     .map((e) => e.detail)
@@ -288,10 +295,11 @@ function pushTurnEvent(
   log: CodingTurnLog,
   kind: CodingTurnEventKind,
   detail: string,
+  maxLen = TURN_EVENT_DETAIL_MAX,
 ): CodingTurnLog {
   const d = detail.trim()
   if (!d) return log
-  const event: CodingTurnEvent = { kind, detail: d.slice(0, 220) }
+  const event: CodingTurnEvent = { kind, detail: d.slice(0, maxLen) }
   // Drop exact duplicate of the previous event (common with retries).
   const last = log.events[log.events.length - 1]
   if (last && last.kind === event.kind && last.detail === event.detail) return log
@@ -341,8 +349,14 @@ export function recordCodingToolInTurnLog(
     case 'execute_command': {
       const c = typeof args?.command === 'string' ? args.command.trim() : ''
       if (!c) return log
+      const cmd = clipText(c.replace(/\s+/g, ' '), COMMAND_DETAIL_CMD_MAX)
       const snip = commandResultSnippet(result)
-      return pushTurnEvent(log, 'command', snip ? `${c} → OK: ${snip}` : `${c} → OK`)
+      return pushTurnEvent(
+        log,
+        'command',
+        snip ? `${cmd} → OK: ${snip}` : `${cmd} → OK`,
+        COMMAND_EVENT_DETAIL_MAX,
+      )
     }
     case 'search_files': {
       const q = typeof args?.query === 'string' ? args.query.trim() : ''
@@ -414,15 +428,18 @@ function uniqueDetails(
   events: CodingTurnEvent[],
   kind: CodingTurnEventKind,
   limit: number,
+  latest = false,
 ): string[] {
   const out: string[] = []
-  for (const e of events) {
+  const ordered = latest ? [...events].reverse() : events
+  for (const e of ordered) {
     if (e.kind !== kind) continue
     if (out.includes(e.detail)) continue
     out.push(e.detail)
     if (out.length >= limit) break
   }
-  return out
+  // Keep chronological order for display.
+  return latest ? out.reverse() : out
 }
 
 /**
@@ -441,7 +458,7 @@ export function buildCodingTurnSummary(params: {
   const edits = uniqueDetails(log.events, 'edit', 10)
   const writes = uniqueDetails(log.events, 'write', 8)
   const workers = uniqueDetails(log.events, 'workers', 4)
-  const commands = uniqueDetails(log.events, 'command', 6)
+  const commands = uniqueDetails(log.events, 'command', 6, true)
   const checks = uniqueDetails(log.events, 'check', 3)
   const fails = uniqueDetails(log.events, 'fail', 6)
   const searches = uniqueDetails(log.events, 'search', 4)
@@ -777,8 +794,25 @@ export function commandResultSnippet(result: string): string {
   const trimmed = result.trim()
   if (!trimmed) return ''
   const lines = trimmed.split(/\r?\n/)
-  const body = lines[0]?.startsWith('$ ') ? lines.slice(1).join('\n').trim() : trimmed
-  return body.slice(0, COMMAND_SNIPPET_MAX)
+  const raw = lines[0]?.startsWith('$ ') ? lines.slice(1).join('\n').trim() : trimmed
+  // "→ OK" already says it succeeded; spend the tail budget on real output.
+  const body = raw
+    .replace(/\s*\[exit 0\]$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return headTail(body, COMMAND_SNIPPET_MAX, COMMAND_SNIPPET_HEAD)
+}
+
+function clipText(s: string, max: number): string {
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s
+}
+
+/** Keep the start and the end of `s` within `max` chars. */
+function headTail(s: string, max: number, head: number): string {
+  if (s.length <= max) return s
+  const sep = ' … '
+  const tail = max - head - sep.length
+  return `${s.slice(0, head).trimEnd()}${sep}${s.slice(-tail).trimStart()}`
 }
 
 /** Narrow failure detection for coding context memo (avoid matching arbitrary "not found" in file bodies). */
