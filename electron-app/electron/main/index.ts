@@ -145,6 +145,12 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(app.isPackaged ? 'com.voidcast.app' : process.execPath)
 }
 
+// Dev on Windows resolves to the same %APPDATA%\voidcast folder as an installed copy
+// (case-insensitive), so its single-instance lock and settings would collide. A separate
+// userData lets a dev build run beside the installed app. Never honoured when packaged.
+const devUserData = process.env.VOIDCAST_DEV_USER_DATA?.trim()
+if (!app.isPackaged && devUserData) app.setPath('userData', path.resolve(devUserData))
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
   process.exit(0)
