@@ -451,9 +451,39 @@ function applyCustomReasoningBody(
     applyOpenAiReasoningBody(body, options.thinkLevel, options.tools !== undefined)
     return
   }
+  if (options.thinkLevel === 'off') {
+    // Saying nothing leaves a local thinking model on its default, which is thinking.
+    // `reasoning_effort: none` is the OpenAI-style switch (Basalt, Groq); the template kwarg
+    // is what llama.cpp and vLLM honor for Qwen-style templates. A server that rejects
+    // either gets the request again without them (see THINKING_REJECTED).
+    body.reasoning_effort = 'none'
+    body.chat_template_kwargs = { enable_thinking: false }
+    return
+  }
   const effort = options.thinkLevel === 'on' ? 'medium' : options.thinkLevel
   if (effort === 'low' || effort === 'medium' || effort === 'high') body.reasoning_effort = effort
 }
+
+/**
+ * OpenRouter's normalized `reasoning` object. Without it every model runs on its own
+ * default, so the think level did nothing there. `on` is `enabled: true` (medium).
+ */
+export function openRouterReasoningBody(
+  thinkLevel: LlmThinkLevel | undefined,
+): Record<string, unknown> | undefined {
+  if (!thinkLevel) return undefined
+  if (thinkLevel === 'off') return { effort: 'none' }
+  if (thinkLevel === 'on') return { enabled: true }
+  return { effort: thinkLevel }
+}
+
+/**
+ * Upstreams (base URL + model) that answered 400 to the thinking fields this app adds: a model
+ * whose reasoning is mandatory, or a strict server that does not know the field. They get the
+ * request without those fields for the rest of the app run instead of failing every turn.
+ */
+const THINKING_REJECTED = new Set<string>()
+const THINKING_REJECTION_RE = /reason|effort|thinking|chat_template/i
 
 function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return Promise.resolve()
@@ -1051,6 +1081,8 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
   let lastErr = ''
 
   for (const model of models) {
+    const thinkingKey = `${options.custom?.upstream ?? root}|${model}`
+    let thinkingDropped = false
     for (let attempt = 0; attempt < MAX_RETRIES_PER_MODEL; attempt++) {
       const messages = isOpenCodeGo
         ? sanitizeMessagesForOpenCodeGo(options.messages)
@@ -1074,7 +1106,14 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
           body.reasoning_effort = effort
         }
       }
+      const keysBeforeThinking = new Set(Object.keys(body))
       if (options.custom) applyCustomReasoningBody(body, options)
+      if (apiLabel === 'OpenRouter') {
+        const reasoning = openRouterReasoningBody(options.thinkLevel)
+        if (reasoning) body.reasoning = reasoning
+      }
+      const thinkingKeys = Object.keys(body).filter((k) => !keysBeforeThinking.has(k))
+      if (THINKING_REJECTED.has(thinkingKey)) for (const k of thinkingKeys) delete body[k]
       if (apiLabel === 'OpenRouter') {
         const provider = openRouterProviderRoutingBody(options.providerOnly)
         if (provider) body.provider = provider
@@ -1155,6 +1194,20 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
 
       const err = await parseOpenRouterError(res)
       lastErr = `${apiLabel} /chat/completions ${res.status}: ${err.text || res.statusText}`
+      if (
+        !thinkingDropped &&
+        thinkingKeys.length > 0 &&
+        (res.status === 400 || res.status === 422) &&
+        THINKING_REJECTION_RE.test(err.text || '')
+      ) {
+        thinkingDropped = true
+        THINKING_REJECTED.add(thinkingKey)
+        console.warn(
+          `[voidcast] ${apiLabel} ${model} rejected ${thinkingKeys.join(', ')}; retrying without them`,
+        )
+        attempt--
+        continue
+      }
       if (!RETRYABLE_STATUS.has(res.status)) {
         throw new Error(lastErr)
       }

@@ -111,6 +111,79 @@ describe('Custom provider routing', () => {
   })
 })
 
+describe('Think level on Chat Completions', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  function sentBody(fetchMock: ReturnType<typeof vi.fn>, call = 0): Record<string, unknown> {
+    const [, init] = fetchMock.mock.calls[call] as unknown as [string, RequestInit]
+    return JSON.parse(String(init.body)) as Record<string, unknown>
+  }
+
+  it('turns thinking off on a custom server instead of sending nothing', async () => {
+    const fetchMock = vi.fn(async () => sse(REPLY['chat-completions']))
+    vi.stubGlobal('fetch', fetchMock)
+    const cfg = customConfig('chat-completions')
+    await streamOpenRouterChat({
+      baseUrl: cfg.baseUrl,
+      apiKey: cfg.apiKey,
+      model: 'off-model',
+      custom: cfg.custom,
+      thinkLevel: 'off',
+      messages: [{ role: 'user', content: 'hello' }],
+      onDelta: () => undefined,
+    })
+    const body = sentBody(fetchMock)
+    expect(body.reasoning_effort).toBe('none')
+    expect(body.chat_template_kwargs).toEqual({ enable_thinking: false })
+  })
+
+  it('drops rejected thinking fields, retries once and remembers it', async () => {
+    const fetchMock = vi.fn(async () => sse(REPLY['chat-completions']))
+    fetchMock.mockImplementationOnce(
+      async () =>
+        new Response('{"error":{"message":"unknown field reasoning_effort"}}', { status: 400 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const cfg = customConfig('chat-completions')
+    const call = () =>
+      streamOpenRouterChat({
+        baseUrl: cfg.baseUrl,
+        apiKey: cfg.apiKey,
+        model: 'strict-model',
+        custom: cfg.custom,
+        thinkLevel: 'high',
+        messages: [{ role: 'user', content: 'hello' }],
+        onDelta: () => undefined,
+      })
+    const out = await call()
+    expect(out.content).toBe('hi')
+    expect(sentBody(fetchMock, 0).reasoning_effort).toBe('high')
+    expect(sentBody(fetchMock, 1).reasoning_effort).toBeUndefined()
+    await call()
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(sentBody(fetchMock, 2).reasoning_effort).toBeUndefined()
+  })
+
+  it.each([
+    ['off', { effort: 'none' }],
+    ['on', { enabled: true }],
+    ['low', { effort: 'low' }],
+    ['high', { effort: 'high' }],
+  ] as const)('sends OpenRouter reasoning for %s', async (level, expected) => {
+    const fetchMock = vi.fn(async () => sse(REPLY['chat-completions']))
+    vi.stubGlobal('fetch', fetchMock)
+    await streamOpenRouterChat({
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: 'sk-or',
+      model: `or-model-${level}`,
+      thinkLevel: level,
+      messages: [{ role: 'user', content: 'hello' }],
+      onDelta: () => undefined,
+    })
+    expect(sentBody(fetchMock).reasoning).toEqual(expected)
+  })
+})
+
 describe('Custom model list', () => {
   afterEach(() => vi.unstubAllGlobals())
 
