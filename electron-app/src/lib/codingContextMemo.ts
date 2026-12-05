@@ -180,6 +180,8 @@ const COMMAND_SNIPPET_HEAD = 80
 /** Command text in a turn event; long pipelines would otherwise eat the whole output budget. */
 const COMMAND_DETAIL_CMD_MAX = 100
 const TURN_EVENT_DETAIL_MAX = 220
+const FAIL_SNIPPET_MAX = 140
+const FAIL_SNIPPET_HEAD = 60
 const COMMAND_EVENT_DETAIL_MAX = COMMAND_DETAIL_CMD_MAX + COMMAND_SNIPPET_MAX + 12
 /** ~450–500 tokens; keep the next-prompt digest compact. */
 export const CODING_TURN_SUMMARY_MAX_CHARS = 1800
@@ -329,8 +331,22 @@ export function recordCodingToolInTurnLog(
     } else if (name === 'execute_command') {
       const c = typeof args?.command === 'string' ? args.command.trim() : ''
       if (c) label = `${name}: ${c.split(/\s+/)[0]}`
+      // A command that ran and exited non-zero belongs in the command list too, otherwise
+      // "last N commands" silently means "last N successful commands".
+      if (c && result.trim().startsWith('$ ')) {
+        const cmd = clipText(c.replace(/\s+/g, ' '), COMMAND_DETAIL_CMD_MAX)
+        const snip = commandResultSnippet(result)
+        log = pushTurnEvent(
+          log,
+          'command',
+          snip ? `${cmd} → FAIL: ${snip}` : `${cmd} → FAIL`,
+          COMMAND_EVENT_DETAIL_MAX,
+        )
+      }
     }
-    return pushTurnEvent(log, 'fail', `${label}: ${result.trim().slice(0, 140)}`)
+    // Head + tail: the exit status and the real error usually sit at the end.
+    const body = headTail(result.trim().replace(/\s+/g, ' '), FAIL_SNIPPET_MAX, FAIL_SNIPPET_HEAD)
+    return pushTurnEvent(log, 'fail', `${label}: ${body}`)
   }
 
   switch (name) {

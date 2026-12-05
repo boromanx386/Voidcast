@@ -51,7 +51,8 @@ describe('summarizeCodingTurnEvidence', () => {
     )
     const ev = summarizeCodingTurnEvidence(log)
     expect(ev.hadGitMutation).toBe(false)
-    expect(log.events[0]?.kind).toBe('fail')
+    expect(log.events.map((e) => e.kind)).toEqual(['command', 'fail'])
+    expect(ev.commandSummaries[0]).toContain('→ FAIL:')
   })
 
   it('does not expose a command preview in the UI label', () => {

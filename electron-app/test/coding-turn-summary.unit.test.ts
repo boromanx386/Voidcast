@@ -36,6 +36,17 @@ describe('recordCodingToolInTurnLog', () => {
     expect(log.events[0]?.detail).toContain('b.ts')
   })
 
+  it('lists a non-zero exit as a FAIL command and keeps the exit status in the failure', () => {
+    let log = emptyCodingTurnLog()
+    const cmd = 'ls /q/missing.txt'
+    const result = `$ ${cmd}\nls: cannot access '/q/missing.txt': No such file or directory ${'x'.repeat(200)}\n[exit 2]`
+    log = recordCodingToolInTurnLog(log, 'execute_command', { command: cmd }, result)
+    expect(log.events.map((e) => e.kind)).toEqual(['command', 'fail'])
+    expect(log.events[0]?.detail).toMatch(/^ls \/q\/missing\.txt → FAIL: /)
+    expect(log.events[0]?.detail).toMatch(/\[exit 2\]$/)
+    expect(log.events[1]?.detail).toMatch(/\[exit 2\]$/)
+  })
+
   it('records commands and check_types', () => {
     let log = emptyCodingTurnLog()
     log = recordCodingToolInTurnLog(

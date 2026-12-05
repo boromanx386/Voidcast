@@ -1,4 +1,5 @@
 import type { TurnToolUse, UiMessage } from '@/types/chat'
+import { isFailedExecuteCommandStatus } from '@/lib/codingCommandStream'
 
 /**
  * Argument that names what a call read or searched, per tool. Their results never
@@ -35,7 +36,12 @@ export function recordTurnToolUse(
   result: string,
   args?: Record<string, unknown>,
 ): TurnToolUse[] {
-  const failed = /^\s*error\b/i.test(result) ? 1 : 0
+  // Shell output starts with "$ cmd", so a non-zero exit only shows in the status line.
+  const failed =
+    /^\s*error\b/i.test(result) ||
+    (name === 'execute_command' && isFailedExecuteCommandStatus(result))
+      ? 1
+      : 0
   // A failed call read nothing, so it is not a source.
   const source = failed ? '' : sourceOf(name, args)
   const i = list.findIndex((t) => t.name === name)

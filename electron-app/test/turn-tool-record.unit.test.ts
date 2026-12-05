@@ -20,6 +20,12 @@ describe('recordTurnToolUse', () => {
     ])
   })
 
+  it('counts a non-zero shell exit as a failure', () => {
+    let list = recordTurnToolUse([], 'execute_command', '$ ls x\nls: x: No such file\n[exit 2]')
+    list = recordTurnToolUse(list, 'execute_command', '$ echo ok\nok\n[exit 0]')
+    expect(list).toEqual([{ name: 'execute_command', calls: 2, failed: 1 }])
+  })
+
   it('keeps what web-type calls read, skipping failures and repeats', () => {
     let list = recordTurnToolUse([], 'web_search', 'results', { query: 'electron  updater' })
     list = recordTurnToolUse(list, 'scrape_url', 'Error: 404', { url: 'https://a.test/x' })
