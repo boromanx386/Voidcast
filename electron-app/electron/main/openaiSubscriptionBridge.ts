@@ -403,14 +403,18 @@ export function responseRequest(body: Json): Json {
       parameters,
       strict: false,
     }))
-  const effort = (body.reasoning as { effort?: unknown } | undefined)?.effort
+  const { effort, summary } = (body.reasoning ?? {}) as { effort?: unknown; summary?: unknown }
   return {
     model: body.model,
     input,
     stream: true,
     store: false,
     ...(typeof body.instructions === 'string' ? { instructions: body.instructions } : {}),
-    ...(typeof effort === 'string' ? { reasoning: { effort } } : {}),
+    // `summary` is what makes OpenAI send readable reasoning text; without it the model still
+    // reasons but Voidcast shows nothing.
+    ...(typeof effort === 'string'
+      ? { reasoning: { effort, ...(typeof summary === 'string' ? { summary } : {}) } }
+      : {}),
     ...(tools.length
       ? {
           tools: [
