@@ -197,6 +197,8 @@ export async function fetchOllamaCapabilities(
 /** Fields for Ollama `options` in /api/chat (extend as needed). */
 export type OllamaModelOptions = {
   temperature?: number
+  /** Only set when the user chose it for this model; otherwise the server's default applies. */
+  top_p?: number
   num_ctx?: number
 }
 
@@ -255,6 +257,7 @@ function compactModelOptions(
   if (!o) return undefined
   const out: Record<string, number> = {}
   if (o.temperature !== undefined) out.temperature = o.temperature
+  if (o.top_p !== undefined) out.top_p = o.top_p
   if (o.num_ctx !== undefined) out.num_ctx = o.num_ctx
   return Object.keys(out).length ? out : undefined
 }

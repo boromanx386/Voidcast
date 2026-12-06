@@ -7,6 +7,7 @@ import {
   OPENROUTER_LLM_PRESET_MODELS,
 } from '@/lib/cloudLlmPresets'
 import { NumericSettingInput } from '@/components/options/NumericSettingInput'
+import { ModelSamplingFields } from '@/components/options/ModelSamplingFields'
 import { CustomLlmFields } from '@/components/options/CustomLlmFields'
 import { AddCustomProviderForm } from '@/components/options/AddCustomProviderForm'
 import { isLlmProvider, supportsMaxThinkLevel } from '@/lib/llmProviders'
@@ -810,6 +811,8 @@ export function LlmOptionsPanel({
           Higher = creative/random · Lower = deterministic/focused (0-2)
         </p>
       </div>
+
+      <ModelSamplingFields settings={settings} setSettings={setSettings} />
 
       <div className="form-group">
         <label className="form-label" htmlFor="llm-think-level">

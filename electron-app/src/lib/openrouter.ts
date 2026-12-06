@@ -243,6 +243,7 @@ function compactOpenRouterOptions(
   if (!o) return undefined
   const out: Record<string, number> = {}
   if (o.temperature !== undefined) out.temperature = o.temperature
+  if (o.top_p !== undefined) out.top_p = o.top_p
   if (Object.keys(out).length === 0) return undefined
   return out
 }

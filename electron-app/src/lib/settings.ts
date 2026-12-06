@@ -9,6 +9,7 @@ import {
 } from '@/lib/cloudLlmPresets'
 import { isLlmProvider } from '@/lib/llmProviders'
 import { canonicalizeCustomPins, normalizePinnedModels } from '@/lib/pinnedModels'
+import { type ModelSamplingMap, normalizeModelSampling } from '@/lib/modelSampling'
 import type { AgentChatMode } from '@/types/chat'
 import { normalizeAgentChatMode } from '@/types/chat'
 
@@ -1573,6 +1574,8 @@ export type AppSettings = {
   openrouterTtsVoice: string
   /** Ollama options.temperature */
   llmTemperature: number
+  /** Per-model temperature / top_p overrides keyed by pin id; unset fields follow the globals. */
+  modelSampling: ModelSamplingMap
   /** Ollama options.num_ctx — context window size in tokens */
   llmNumCtx: number
   /** Auto-run context compression when prompt usage reaches ~90% of num_ctx. */
@@ -1799,6 +1802,7 @@ export const defaults: AppSettings = {
   openrouterTtsModel: OPENROUTER_TTS_MODEL_DEFAULT,
   openrouterTtsVoice: '',
   llmTemperature: 0.8,
+  modelSampling: {},
   llmNumCtx: 100_000,
   contextAutoCompress: true,
   longMemoryDefaultEnabled: true,
@@ -2378,6 +2382,7 @@ function normalizeLlm(s: AppSettings): AppSettings {
     opencodeGoApiKey,
     opencodeGoModel,
     llmTemperature: Number.isFinite(t) ? clamp(t, 0, 2) : defaults.llmTemperature,
+    modelSampling: normalizeModelSampling(s.modelSampling),
     llmNumCtx: Number.isFinite(ctx) ? clamp(Math.round(ctx), 512, 262144) : defaults.llmNumCtx,
     contextAutoCompress:
       typeof s.contextAutoCompress === 'boolean'

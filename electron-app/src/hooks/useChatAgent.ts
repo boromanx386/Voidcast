@@ -36,6 +36,7 @@ import { filterProcessesForAgent, type ActiveCodingProcess } from '@/lib/codingA
 import { mergeImageVisionCache, type ImageVisionCache } from '@/lib/imageVisionCache'
 import { activeCustomEndpointFields } from '@/lib/llmProviders'
 import { applyScopedModelToSettings, currentPinnedModelId } from '@/lib/pinnedModels'
+import { resolveModelSampling } from '@/lib/modelSampling'
 import { cancelActiveMcpCalls } from '@/lib/mcpTools'
 import { stopSessionRun } from '@/lib/sessionRunControl'
 import { touchMemoryUsage } from '@/lib/longMemoryStorage'
@@ -827,6 +828,9 @@ export function useChatAgent(deps: UseChatAgentDeps) {
         turnModelId || currentPinnedModelId(settings),
       )
       const forcedProvider = opts?.forceOpenRouterProvider?.trim()
+      // The model's own sampling replaces the global value here, on the turn's copy only, so
+      // the runtime context reports the temperature the turn really runs with.
+      const turnSampling = resolveModelSampling(scopedSettings)
       const turnSettings: AppSettings = {
         ...scopedSettings,
         ...(forcedProvider && scopedSettings.llmProvider === 'openrouter'
@@ -834,7 +838,9 @@ export function useChatAgent(deps: UseChatAgentDeps) {
           : {}),
         agentMode: turnAgentMode,
         llmThinkLevel: opts?.forceThinkLevel ?? thinkLevelRef.current ?? settings.llmThinkLevel,
+        llmTemperature: turnSampling.temperature,
       }
+      const turnModelOptions = { ...turnSampling, num_ctx: turnSettings.llmNumCtx }
 
       // Persist the mode on the chat that owns this run — background runs included —
       // so a plan escalation in chat A can never retarget the chat on screen. There is
@@ -1047,10 +1053,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
           const commonToolParams = {
             initialMessages: history,
             rawUserText: text,
-            modelOptions: {
-              temperature: turnSettings.llmTemperature,
-              num_ctx: turnSettings.llmNumCtx,
-            },
+            modelOptions: turnModelOptions,
             toolsEnabled: turnSettings.toolsEnabled,
             maxToolRounds: turnSettings.agentMaxToolRounds,
             contextMaxTokens: resolveContextLimit(turnSettings).maxTokens,
@@ -1368,10 +1371,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
                 custom: cloudCfg.custom,
                 opencodeSessionId: keyOf(),
                 messages: ollamaMessagesToOpenRouter(history),
-                modelOptions: {
-                  temperature: turnSettings.llmTemperature,
-                  num_ctx: turnSettings.llmNumCtx,
-                },
+                modelOptions: turnModelOptions,
                 signal: ac.signal,
                 onThinkingDelta: isThinkingUiEnabled(turnSettings.llmThinkLevel)
                   ? (thinking) => {
@@ -1390,10 +1390,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
                 baseUrl: turnSettings.ollamaBaseUrl,
                 model: turnSettings.ollamaModel,
                 messages: history,
-                modelOptions: {
-                  temperature: turnSettings.llmTemperature,
-                  num_ctx: turnSettings.llmNumCtx,
-                },
+                modelOptions: turnModelOptions,
                 signal: ac.signal,
                 thinkLevel: turnSettings.llmThinkLevel,
                 onThinkingDelta: isThinkingUiEnabled(turnSettings.llmThinkLevel)

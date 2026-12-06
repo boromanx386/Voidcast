@@ -55,6 +55,7 @@ function compactModelOptions(
   if (!o) return undefined
   const out: Record<string, number> = {}
   if (o.temperature !== undefined) out.temperature = o.temperature
+  if (o.top_p !== undefined) out.top_p = o.top_p
   if (o.num_ctx !== undefined) out.num_ctx = o.num_ctx
   return Object.keys(out).length ? out : undefined
 }
