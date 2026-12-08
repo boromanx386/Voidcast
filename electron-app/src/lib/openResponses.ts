@@ -21,6 +21,7 @@ import type {
   OpenRouterMessage,
   OpenRouterToolCall,
   OpenRouterUsage,
+  ProviderReasoningItem,
 } from './openrouter'
 
 /**
@@ -91,8 +92,38 @@ export type ResponsesFunctionCallOutputItem = {
   output: string
 }
 
+/** A reasoning item replayed by its encrypted payload; the server keeps no copy to look up. */
+export type ResponsesReasoningItem = {
+  type: 'reasoning'
+  summary: unknown[]
+  encrypted_content: string
+}
+
 export type ResponsesInputItem =
-  ResponsesMessageItem | ResponsesFunctionCallItem | ResponsesFunctionCallOutputItem
+  | ResponsesMessageItem
+  | ResponsesFunctionCallItem
+  | ResponsesFunctionCallOutputItem
+  | ResponsesReasoningItem
+
+/**
+ * Keep a reasoning output item for replay in the next round of the same turn. Only items
+ * with `encrypted_content` can go back: the `id` refers to a stored copy, and with
+ * `store: false` none exists, so the id is dropped.
+ */
+export function responsesReasoningItemForReplay(raw: unknown): ProviderReasoningItem | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as { type?: unknown; summary?: unknown; encrypted_content?: unknown }
+  if (item.type !== 'reasoning') return null
+  if (typeof item.encrypted_content !== 'string' || !item.encrypted_content) return null
+  return {
+    format: 'responses',
+    item: {
+      type: 'reasoning',
+      summary: Array.isArray(item.summary) ? item.summary : [],
+      encrypted_content: item.encrypted_content,
+    },
+  }
+}
 
 export type ResponsesTool = {
   type: 'function'
@@ -140,8 +171,8 @@ function argsToString(raw: string | Record<string, unknown> | undefined): string
  * - `assistant.tool_calls` become standalone `function_call` items.
  * - `tool` messages become `function_call_output` items carrying the matching `call_id`.
  * - assistant text keeps the `output_text` part type the API expects on replay.
- * - reasoning text is dropped: replaying a reasoning item without its encrypted
- *   payload is rejected when `store` is false, and we do not store one.
+ * - reasoning items from `reasoning_items` go back before their assistant's items, by their
+ *   encrypted payload; plain `reasoning` text is dropped, since the API cannot take it back.
  *
  * Unlike the Anthropic path there is no same-role merging: the Responses API takes
  * an item list and does not require strict alternation.
@@ -169,6 +200,9 @@ export function openRouterMessagesToResponses(messages: OpenRouterMessage[]): {
     }
 
     if (m.role === 'assistant') {
+      for (const it of 'reasoning_items' in m ? (m.reasoning_items ?? []) : []) {
+        if (it.format === 'responses') input.push(it.item as ResponsesReasoningItem)
+      }
       const text = typeof m.content === 'string' ? m.content : ''
       if (text.trim()) {
         input.push({ type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] })
@@ -264,7 +298,11 @@ export function buildResponsesBody(args: {
   if (converted.instructions) body.instructions = converted.instructions
   // `summary: 'auto'` asks the server for readable reasoning summaries; without it
   // reasoning items can be emitted but never surfaced as text.
-  if (effort) body.reasoning = { effort, summary: 'auto' }
+  if (effort) {
+    body.reasoning = { effort, summary: 'auto' }
+    // The encrypted payload is the only form in which reasoning can go back next round.
+    body.include = ['reasoning.encrypted_content']
+  }
   const tools = openAiToolsToResponses(args.tools)
   if (tools) body.tools = tools
   // `store` is deliberately NOT sent. The zen/go gateway rejects unknown fields on
@@ -277,6 +315,8 @@ export type ResponsesStreamState = {
   text: string
   reasoning: string
   toolCalls: OpenRouterToolCall[]
+  /** Reasoning items with their encrypted payload, for replay in the next round. */
+  reasoningItems: ProviderReasoningItem[]
   /** `output_index` → slot in `toolCalls` for a streamed `function_call` item. */
   toolSlots: Map<number, number>
   usage?: OpenRouterUsage
@@ -287,7 +327,7 @@ export type ResponsesStreamState = {
 }
 
 export function createResponsesStreamState(): ResponsesStreamState {
-  return { text: '', reasoning: '', toolCalls: [], toolSlots: new Map() }
+  return { text: '', reasoning: '', toolCalls: [], reasoningItems: [], toolSlots: new Map() }
 }
 
 function usageFromResponses(u: {
@@ -390,6 +430,8 @@ export function applyResponsesStreamEvent(
     const item = e.item as
       | { type?: string; call_id?: string; id?: string; name?: string; arguments?: string }
       | undefined
+    const replay = responsesReasoningItemForReplay(item)
+    if (replay) state.reasoningItems.push(replay)
     if (item?.type === 'function_call') {
       const slot = toolSlotForEvent(state, e)
       if (slot !== undefined) {
@@ -468,8 +510,14 @@ export function parseResponsesOutput(data: unknown): {
   content: string
   reasoning: string
   toolCalls: OpenRouterToolCall[]
+  reasoningItems: ProviderReasoningItem[]
 } {
-  const out = { content: '', reasoning: '', toolCalls: [] as OpenRouterToolCall[] }
+  const out = {
+    content: '',
+    reasoning: '',
+    toolCalls: [] as OpenRouterToolCall[],
+    reasoningItems: [] as ProviderReasoningItem[],
+  }
   const output = (data as { output?: unknown } | null | undefined)?.output
   if (!Array.isArray(output)) return out
 
@@ -490,6 +538,8 @@ export function parseResponsesOutput(data: unknown): {
     }
 
     if (type === 'reasoning') {
+      const replay = responsesReasoningItemForReplay(item)
+      if (replay) out.reasoningItems.push(replay)
       const summary = Array.isArray(item.summary) ? item.summary : []
       for (const s of summary) {
         if (!s || typeof s !== 'object') continue

@@ -40,6 +40,76 @@ describe('buildAnthropicMessagesBody', () => {
   })
 })
 
+type BodyMessage = { role: string; content: Array<{ type: string; cache_control?: unknown }> }
+
+function bodyMessages(msgs: OpenRouterMessage[]): BodyMessage[] {
+  return buildAnthropicMessagesBody({ model: 'm', messages: msgs }).messages as BodyMessage[]
+}
+
+function marked(msgs: BodyMessage[]): string[] {
+  const out: string[] = []
+  msgs.forEach((m, i) =>
+    m.content.forEach((b, j) => {
+      if (b.cache_control) out.push(`${i}:${j}`)
+    }),
+  )
+  return out
+}
+
+const loopHistory: OpenRouterMessage[] = [
+  { role: 'system', content: 'sys' },
+  { role: 'user', content: 'fix the bug' },
+  {
+    role: 'assistant',
+    content: '',
+    tool_calls: [{ id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{}' } }],
+  },
+  { role: 'tool', content: 'file text', tool_call_id: 'c1', name: 'read_file' },
+  {
+    role: 'assistant',
+    content: '',
+    tool_calls: [{ id: 'c2', type: 'function', function: { name: 'edit_code', arguments: '{}' } }],
+  },
+  { role: 'tool', content: 'ok', tool_call_id: 'c2', name: 'edit_code' },
+]
+
+describe('conversation cache breakpoints', () => {
+  it('marks the end of the request and where the previous round ended', () => {
+    // user, assistant, user(result c1), assistant, user(result c2)
+    expect(marked(bodyMessages(loopHistory))).toEqual(['2:0', '4:0'])
+  })
+
+  it('marks only the end when messages[len-3] is an assistant message', () => {
+    const msgs = bodyMessages(loopHistory.slice(0, 5))
+    expect(msgs.map((m) => m.role)).toEqual(['user', 'assistant', 'user', 'assistant'])
+    expect(marked(msgs)).toEqual(['3:0'])
+  })
+
+  it('marks a single-message request once', () => {
+    expect(marked(bodyMessages([{ role: 'user', content: 'hi' }]))).toEqual(['0:0'])
+  })
+
+  it('does not double-mark an image that is already the last block, and stays within 4', () => {
+    const img: OpenRouterMessage = {
+      role: 'user',
+      content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }],
+    }
+    const body = buildAnthropicMessagesBody({
+      model: 'm',
+      messages: [...loopHistory.slice(0, 4), loopHistory[4], img],
+    })
+    const msgs = body.messages as BodyMessage[]
+    const last = msgs[msgs.length - 1]
+    expect(last.content[last.content.length - 1]).toMatchObject({
+      type: 'image',
+      cache_control: { type: 'ephemeral' },
+    })
+    const system = body.system as Array<{ cache_control?: unknown }>
+    const total = marked(msgs).length + system.filter((b) => b.cache_control).length
+    expect(total).toBeLessThanOrEqual(4)
+  })
+})
+
 describe('max think level', () => {
   it('reaches a Custom Messages endpoint as effort max', () => {
     const level = wireThinkLevel('max', { apiStyle: 'messages' })
@@ -177,5 +247,58 @@ describe('applyAnthropicStreamEvent', () => {
     expect(state.toolCalls[0].function.name).toBe('read_file')
     expect(state.toolCalls[0].function.arguments).toBe('{"path":"a.ts"}')
     expect(state.stopReason).toBe('tool_use')
+  })
+})
+
+describe('thinking carried between rounds', () => {
+  it('keeps thinking text and signature from the stream, redacted blocks included', () => {
+    const state = createAnthropicStreamState()
+    const events = [
+      { type: 'content_block_start', index: 0, content_block: { type: 'thinking', thinking: '' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'a' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'thinking_delta', thinking: 'b' } },
+      {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'signature_delta', signature: 'SIG' },
+      },
+      {
+        type: 'content_block_start',
+        index: 1,
+        content_block: { type: 'redacted_thinking', data: 'RED' },
+      },
+    ]
+    for (const e of events) applyAnthropicStreamEvent(state, e)
+    expect(state.reasoning).toBe('ab')
+    expect(state.reasoningItems).toEqual([
+      { format: 'anthropic', block: { type: 'thinking', thinking: 'ab', signature: 'SIG' } },
+      { format: 'anthropic', block: { type: 'redacted_thinking', data: 'RED' } },
+    ])
+  })
+
+  it('puts signed thinking first, and drops unsigned and foreign items', () => {
+    const body = buildAnthropicMessagesBody({
+      model: 'm',
+      messages: [
+        { role: 'user', content: 'go' },
+        {
+          role: 'assistant',
+          content: 'reading',
+          reasoning: 'plain text is never sent',
+          tool_calls: [
+            { id: 'c1', type: 'function', function: { name: 'read_file', arguments: '{}' } },
+          ],
+          reasoning_items: [
+            { format: 'anthropic', block: { type: 'thinking', thinking: 'p', signature: 'S' } },
+            { format: 'anthropic', block: { type: 'thinking', thinking: 'q', signature: '' } },
+            { format: 'responses', item: { type: 'reasoning', encrypted_content: 'E' } },
+          ],
+        },
+        { role: 'tool', content: 'text', tool_call_id: 'c1' },
+      ],
+    })
+    const assistant = (body.messages as BodyMessage[])[1]
+    expect(assistant.content.map((b) => b.type)).toEqual(['thinking', 'text', 'tool_use'])
+    expect(assistant.content[0]).toMatchObject({ thinking: 'p', signature: 'S' })
   })
 })

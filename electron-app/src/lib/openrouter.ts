@@ -47,8 +47,23 @@ export type OpenRouterMessage =
       tool_calls?: OpenRouterToolCall[]
       /** Replay for reasoning models (OpenRouter / upstream). */
       reasoning?: string | null
+      /** Provider-native reasoning replayed within the same turn; never sent as-is. */
+      reasoning_items?: ProviderReasoningItem[]
     }
   | { role: 'tool'; content: string; tool_call_id: string; name?: string }
+
+/**
+ * Reasoning the provider accepts back only in its own signed or encrypted form. Each
+ * converter emits only its own format: OpenCode Go can switch protocol inside one turn.
+ */
+export type ProviderReasoningItem =
+  | {
+      format: 'anthropic'
+      block:
+        | { type: 'thinking'; thinking: string; signature: string }
+        | { type: 'redacted_thinking'; data: string }
+    }
+  | { format: 'responses'; item: Record<string, unknown> }
 
 export type OpenRouterToolCall = {
   id: string
@@ -323,12 +338,17 @@ function isOpenCodeGoApi(baseUrl: string): boolean {
  *   or upstream returns 400 (see DeepSeek/Kimi thinking + tools via zen/go).
  * Docs: https://opencode.ai/docs/go
  */
-function sanitizeMessagesForOpenCodeGo(messages: OpenRouterMessage[]): OpenRouterMessage[] {
+function sanitizeMessagesForOpenCodeGo(
+  messages: OpenRouterMessage[],
+  /** The Messages and Responses converters read `reasoning_items`; a chat body must not carry it. */
+  keepReasoningItems = false,
+): OpenRouterMessage[] {
   type WireAssistant = {
     role: 'assistant'
     content: string | null
     tool_calls?: OpenRouterToolCall[]
     reasoning_content?: string
+    reasoning_items?: ProviderReasoningItem[]
   }
 
   const needsReasoningEcho = messages.some((m) => {
@@ -357,6 +377,7 @@ function sanitizeMessagesForOpenCodeGo(messages: OpenRouterMessage[]): OpenRoute
       tool_calls?: OpenRouterToolCall[]
       reasoning?: string | null
       reasoning_content?: string | null
+      reasoning_items?: ProviderReasoningItem[]
     }
     const toolCalls = raw.tool_calls
       ?.filter((tc) => Boolean(tc.function?.name))
@@ -389,7 +410,19 @@ function sanitizeMessagesForOpenCodeGo(messages: OpenRouterMessage[]): OpenRoute
     if (needsReasoningEcho || reasoningText.trim()) {
       out.reasoning_content = reasoningText
     }
+    if (keepReasoningItems && raw.reasoning_items?.length) {
+      out.reasoning_items = raw.reasoning_items
+    }
     return out as OpenRouterMessage
+  })
+}
+
+/** Chat Completions has no field for provider-native reasoning, so it never goes on that wire. */
+export function stripReasoningItems(messages: OpenRouterMessage[]): OpenRouterMessage[] {
+  return messages.map((m) => {
+    if (m.role !== 'assistant' || !('reasoning_items' in m) || !m.reasoning_items) return m
+    const { reasoning_items: _drop, ...rest } = m
+    return rest
   })
 }
 
@@ -485,6 +518,22 @@ export function openRouterReasoningBody(
  */
 const THINKING_REJECTED = new Set<string>()
 const THINKING_REJECTION_RE = /reason|effort|thinking|chat_template/i
+
+/**
+ * Responses upstreams that refused `include: ['reasoning.encrypted_content']` or a replayed
+ * reasoning item. They run as before: reasoning is not carried between rounds.
+ */
+const ENCRYPTED_REASONING_REJECTED = new Set<string>()
+const ENCRYPTED_REASONING_REJECTION_RE = /include|encrypted/i
+
+function withoutEncryptedReasoning(body: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...body }
+  delete next.include
+  if (Array.isArray(next.input)) {
+    next.input = next.input.filter((it) => (it as { type?: unknown })?.type !== 'reasoning')
+  }
+  return next
+}
 
 function sleepMs(ms: number, signal?: AbortSignal): Promise<void> {
   if (ms <= 0) return Promise.resolve()
@@ -706,11 +755,13 @@ async function streamAnthropicMessages(
   content: string
   reasoning: string
   tool_calls: OpenRouterToolCall[]
+  /** Signed / encrypted reasoning to replay next round (Messages and Responses only). */
+  reasoning_items?: ProviderReasoningItem[]
   usage?: OllamaChatUsage
 }> {
   const who = altPathIdentity(options)
   assertCloudLlmApiKey(who.provider, options.apiKey)
-  const messages = sanitizeMessagesForOpenCodeGo(options.messages)
+  const messages = sanitizeMessagesForOpenCodeGo(options.messages, true)
   let body: Record<string, unknown> = buildAnthropicMessagesBody({
     model: options.model,
     messages,
@@ -817,6 +868,7 @@ async function streamAnthropicMessages(
   return {
     content: state.text,
     reasoning: state.reasoning,
+    ...(state.reasoningItems.length ? { reasoning_items: state.reasoningItems } : {}),
     tool_calls: toolCalls,
     usage: logPromptCache(mapOpenRouterUsageToOllama(state.usage), options.messages),
   }
@@ -833,11 +885,13 @@ async function streamOpenCodeResponses(
   content: string
   reasoning: string
   tool_calls: OpenRouterToolCall[]
+  /** Signed / encrypted reasoning to replay next round (Messages and Responses only). */
+  reasoning_items?: ProviderReasoningItem[]
   usage?: OllamaChatUsage
 }> {
   const who = altPathIdentity(options)
   assertCloudLlmApiKey(who.provider, options.apiKey)
-  const messages = sanitizeMessagesForOpenCodeGo(options.messages)
+  const messages = sanitizeMessagesForOpenCodeGo(options.messages, true)
   let body: Record<string, unknown> = buildResponsesBody({
     model: options.model,
     messages,
@@ -862,6 +916,8 @@ async function streamOpenCodeResponses(
     }),
     ...customUpstreamHeaders(options),
   }
+
+  if (ENCRYPTED_REASONING_REJECTED.has(thinkingKey)) body = withoutEncryptedReasoning(body)
 
   let res: Response | null = null
   let lastErr = ''
@@ -893,6 +949,19 @@ async function streamOpenCodeResponses(
     if (fallbackMax !== null) {
       body = { ...body, max_output_tokens: fallbackMax }
       fallbackIdx++
+      continue
+    }
+    if (
+      body.include !== undefined &&
+      (res.status === 400 || res.status === 422) &&
+      ENCRYPTED_REASONING_REJECTION_RE.test(err.text || '')
+    ) {
+      ENCRYPTED_REASONING_REJECTED.add(thinkingKey)
+      body = withoutEncryptedReasoning(body)
+      console.warn(
+        `[voidcast] ${who.label} ${options.model} rejected encrypted reasoning; retrying without it`,
+      )
+      attempt--
       continue
     }
     if (
@@ -972,6 +1041,7 @@ async function streamOpenCodeResponses(
   return {
     content: state.text,
     reasoning: state.reasoning,
+    ...(state.reasoningItems.length ? { reasoning_items: state.reasoningItems } : {}),
     tool_calls: toolCalls,
     usage: logPromptCache(mapOpenRouterUsageToOllama(state.usage), options.messages),
   }
@@ -1033,6 +1103,8 @@ export async function streamOpenRouterChat(options: StreamOpenRouterChatParams):
   content: string
   reasoning: string
   tool_calls: OpenRouterToolCall[]
+  /** Signed / encrypted reasoning to replay next round (Messages and Responses only). */
+  reasoning_items?: ProviderReasoningItem[]
   usage?: OllamaChatUsage
 }> {
   const thinkLevel = wireThinkLevel(options.thinkLevel, options.custom)
@@ -1064,6 +1136,8 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
   content: string
   reasoning: string
   tool_calls: OpenRouterToolCall[]
+  /** Signed / encrypted reasoning to replay next round (Messages and Responses only). */
+  reasoning_items?: ProviderReasoningItem[]
   usage?: OllamaChatUsage
 }> {
   const root = resolveOpenRouterRoot(options.baseUrl)
@@ -1111,7 +1185,7 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
     for (let attempt = 0; attempt < MAX_RETRIES_PER_MODEL; attempt++) {
       const messages = isOpenCodeGo
         ? sanitizeMessagesForOpenCodeGo(options.messages)
-        : options.messages
+        : stripReasoningItems(options.messages)
       const body: Record<string, unknown> = {
         model,
         messages,

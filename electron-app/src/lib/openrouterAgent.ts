@@ -118,19 +118,22 @@ export async function runOpenRouterChatWithTools(
         thinking: res.reasoning,
         toolCalls: res.tool_calls,
         usage: res.usage,
+        reasoningItems: res.reasoning_items,
       }
     },
     toSharedToolCalls: (calls) =>
       calls
         .filter((t) => t.function?.name)
         .map((call) => ({ name: call.function.name, argsRaw: call.function.arguments, raw: call })),
-    appendAssistantWithToolCalls: ({ messages, content, thinking, toolCalls }) => {
+    appendAssistantWithToolCalls: ({ messages, content, thinking, toolCalls, reasoningItems }) => {
       const normalized = toOpenRouterToolCalls(toolCalls.filter((t) => t.function?.name))
       messages.push({
         role: 'assistant',
         content,
         // Keep thinking even when empty string is needed later — sanitize maps to reasoning_content.
         ...(thinking.trim() ? { reasoning: thinking.trim() } : {}),
+        // Messages / Responses take reasoning back only in this signed or encrypted form.
+        ...(reasoningItems?.length ? { reasoning_items: reasoningItems } : {}),
         ...(normalized.length ? { tool_calls: normalized } : {}),
       })
     },

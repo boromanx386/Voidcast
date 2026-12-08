@@ -14,6 +14,7 @@ import type {
   OpenRouterMessage,
   OpenRouterToolCall,
   OpenRouterUsage,
+  ProviderReasoningItem,
 } from './openrouter'
 
 export const ANTHROPIC_VERSION = '2023-06-01'
@@ -54,7 +55,9 @@ export function anthropicMaxTokensFallback(
   return next
 }
 
-export type AnthropicTextBlock = { type: 'text'; text: string }
+type CacheControl = { type: 'ephemeral' }
+
+export type AnthropicTextBlock = { type: 'text'; text: string; cache_control?: CacheControl }
 export type AnthropicImageBlock = {
   type: 'image'
   source: { type: 'base64'; media_type: string; data: string }
@@ -66,14 +69,32 @@ export type AnthropicToolUseBlock = {
   id: string
   name: string
   input: Record<string, unknown>
+  cache_control?: CacheControl
 }
 export type AnthropicToolResultBlock = {
   type: 'tool_result'
   tool_use_id: string
   content: string
+  cache_control?: CacheControl
+}
+export type AnthropicThinkingBlock = {
+  type: 'thinking'
+  thinking: string
+  signature: string
+  cache_control?: CacheControl
+}
+export type AnthropicRedactedThinkingBlock = {
+  type: 'redacted_thinking'
+  data: string
+  cache_control?: CacheControl
 }
 export type AnthropicContentBlock =
-  AnthropicTextBlock | AnthropicImageBlock | AnthropicToolUseBlock | AnthropicToolResultBlock
+  | AnthropicTextBlock
+  | AnthropicImageBlock
+  | AnthropicToolUseBlock
+  | AnthropicToolResultBlock
+  | AnthropicThinkingBlock
+  | AnthropicRedactedThinkingBlock
 
 export type AnthropicMessage = {
   role: 'user' | 'assistant'
@@ -125,6 +146,48 @@ export function markLastImageBlockCacheable(messages: AnthropicMessage[]): void 
   }
 }
 
+function markLastBlockCacheable(msg: AnthropicMessage | undefined): void {
+  const i = (msg?.content.length ?? 0) - 1
+  const block = msg?.content[i]
+  // Already marked (the last image) — a second mark would waste one of the four slots.
+  if (!msg || !block || block.cache_control) return
+  msg.content[i] = { ...block, cache_control: { type: 'ephemeral' } }
+}
+
+/**
+ * Cache the conversation, not just the system prompt.
+ *
+ * Anthropic caches only up to an explicit breakpoint, so without these every round of the
+ * agent loop re-bills the whole history and every earlier round at full price.
+ * - End of the request: the next round reads the cache up to here.
+ * - End of `messages[len-3]` when it is a user message: in a tool loop that is exactly where
+ *   the previous round's request ended, so its cache entry is hit by position even when a
+ *   round adds more than the 20 blocks Anthropic looks back from a breakpoint.
+ * Run after markLastImageBlockCacheable: system + image + these two stay within the limit of 4.
+ */
+export function markConversationCacheable(messages: AnthropicMessage[]): void {
+  markLastBlockCacheable(messages[messages.length - 1])
+  const prev = messages.length >= 3 ? messages[messages.length - 3] : undefined
+  if (prev?.role === 'user') markLastBlockCacheable(prev)
+}
+
+/** This provider's thinking blocks, unchanged. Unsigned ones would be rejected, so they are skipped. */
+function anthropicThinkingBlocks(
+  items: ProviderReasoningItem[] | undefined,
+): AnthropicContentBlock[] {
+  const out: AnthropicContentBlock[] = []
+  for (const it of items ?? []) {
+    if (it.format !== 'anthropic') continue
+    const b = it.block
+    if (b.type === 'thinking' && b.signature) {
+      out.push({ type: 'thinking', thinking: b.thinking, signature: b.signature })
+    } else if (b.type === 'redacted_thinking' && b.data) {
+      out.push({ type: 'redacted_thinking', data: b.data })
+    }
+  }
+  return out
+}
+
 function userContentToBlocks(
   content: string | OpenRouterContentPart[] | null | undefined,
 ): AnthropicContentBlock[] {
@@ -149,7 +212,9 @@ function userContentToBlocks(
  * - `assistant.tool_calls` become `tool_use` blocks (arguments parsed to an object).
  * - consecutive `tool` messages become one user message of `tool_result` blocks.
  * - consecutive same-role messages are merged (Anthropic expects strict alternation in practice).
- * - reasoning text is dropped: Anthropic thinking blocks need a provider signature we don't store.
+ * - signed thinking blocks from `reasoning_items` go first in their assistant message, as the
+ *   API requires within a tool cycle; plain `reasoning` text is dropped, since without a
+ *   signature the API rejects it.
  */
 export function openRouterMessagesToAnthropic(messages: OpenRouterMessage[]): {
   system: string | undefined
@@ -175,7 +240,9 @@ export function openRouterMessagesToAnthropic(messages: OpenRouterMessage[]): {
       continue
     }
     if (m.role === 'assistant') {
-      const blocks: AnthropicContentBlock[] = []
+      const blocks: AnthropicContentBlock[] = anthropicThinkingBlocks(
+        'reasoning_items' in m ? m.reasoning_items : undefined,
+      )
       const text = typeof m.content === 'string' ? m.content : ''
       if (text.trim()) blocks.push({ type: 'text', text })
       for (const tc of 'tool_calls' in m ? (m.tool_calls ?? []) : []) {
@@ -248,6 +315,8 @@ export function buildAnthropicMessagesBody(args: {
   // Cache the pixels, not just the prompt: one user message replays the same history on every
   // round of the agent loop, and each round would otherwise re-bill the whole screenshot.
   markLastImageBlockCacheable(converted.messages)
+  // Then the conversation itself, so earlier rounds are cache reads too.
+  markConversationCacheable(converted.messages)
   const effort = anthropicThinkingEffort(args.thinkLevel)
   const maxTokens =
     typeof args.maxTokens === 'number' && args.maxTokens > 0
@@ -281,15 +350,20 @@ export type AnthropicStreamState = {
   text: string
   reasoning: string
   toolCalls: OpenRouterToolCall[]
-  /** content_block index → what kind of block it is (and tool slot for tool_use). */
-  blocks: Map<number, { kind: 'text' | 'thinking' | 'tool_use'; toolSlot?: number }>
+  /** Thinking blocks as received, signature included, for replay in the next round. */
+  reasoningItems: ProviderReasoningItem[]
+  /** content_block index → what kind of block it is (and its tool / reasoning slot). */
+  blocks: Map<
+    number,
+    { kind: 'text' | 'thinking' | 'tool_use'; toolSlot?: number; reasoningSlot?: number }
+  >
   usage?: OpenRouterUsage
   /** Anthropic stop_reason ('end_turn' | 'max_tokens' | 'tool_use' | 'stop_sequence'). */
   stopReason?: string
 }
 
 export function createAnthropicStreamState(): AnthropicStreamState {
-  return { text: '', reasoning: '', toolCalls: [], blocks: new Map() }
+  return { text: '', reasoning: '', toolCalls: [], reasoningItems: [], blocks: new Map() }
 }
 
 function usageFromAnthropic(u: {
@@ -362,10 +436,36 @@ export function applyAnthropicStreamEvent(
 
   if (type === 'content_block_start') {
     const index = typeof e.index === 'number' ? e.index : -1
-    const block = e.content_block as { type?: string; id?: string; name?: string } | undefined
+    const block = e.content_block as
+      | {
+          type?: string
+          id?: string
+          name?: string
+          thinking?: string
+          signature?: string
+          data?: string
+        }
+      | undefined
     if (block?.type === 'text') {
       state.blocks.set(index, { kind: 'text' })
-    } else if (block?.type === 'thinking' || block?.type === 'redacted_thinking') {
+    } else if (block?.type === 'thinking') {
+      const reasoningSlot = state.reasoningItems.length
+      state.reasoningItems.push({
+        format: 'anthropic',
+        block: {
+          type: 'thinking',
+          thinking: block.thinking ?? '',
+          signature: block.signature ?? '',
+        },
+      })
+      state.blocks.set(index, { kind: 'thinking', reasoningSlot })
+    } else if (block?.type === 'redacted_thinking') {
+      if (block.data) {
+        state.reasoningItems.push({
+          format: 'anthropic',
+          block: { type: 'redacted_thinking', data: block.data },
+        })
+      }
       state.blocks.set(index, { kind: 'thinking' })
     } else if (block?.type === 'tool_use') {
       const slot = state.toolCalls.length
@@ -383,8 +483,25 @@ export function applyAnthropicStreamEvent(
   if (type === 'content_block_delta') {
     const index = typeof e.index === 'number' ? e.index : -1
     const delta = e.delta as
-      { type?: string; text?: string; thinking?: string; partial_json?: string } | undefined
+      | {
+          type?: string
+          text?: string
+          thinking?: string
+          signature?: string
+          partial_json?: string
+        }
+      | undefined
     if (!delta) return res
+    const slot = state.blocks.get(index)?.reasoningSlot
+    const item = slot === undefined ? undefined : state.reasoningItems[slot]
+    const thinkingBlock = item?.format === 'anthropic' ? item.block : undefined
+    if (thinkingBlock?.type === 'thinking') {
+      if (delta.type === 'thinking_delta' && typeof delta.thinking === 'string') {
+        thinkingBlock.thinking += delta.thinking
+      } else if (delta.type === 'signature_delta' && typeof delta.signature === 'string') {
+        thinkingBlock.signature += delta.signature
+      }
+    }
     if (delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text) {
       state.text += delta.text
       res.textChanged = true

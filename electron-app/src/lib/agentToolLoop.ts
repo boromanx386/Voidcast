@@ -8,6 +8,7 @@ import {
 } from '@/lib/agentToolUtils'
 import { shouldEvictOldToolResult } from '@/lib/codingSubAgent'
 import { sanitizeImageToolResultForLlm } from '@/lib/openrouterImage'
+import type { ProviderReasoningItem } from '@/lib/openrouter'
 
 /** Strip all http(s) URLs from message content so the model can't recycle
  *  hallucinated URLs from previous rounds when it skips tool calls. */
@@ -184,6 +185,8 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
     thinking: string
     toolCalls: TProviderToolCall[]
     usage?: OllamaChatUsage
+    /** Provider-native reasoning (signed / encrypted); the loop only hands it back. */
+    reasoningItems?: ProviderReasoningItem[]
   }>
   toSharedToolCalls: (calls: TProviderToolCall[]) => SharedToolCall[]
   appendAssistantWithToolCalls: (ctx: {
@@ -191,6 +194,7 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
     content: string
     thinking: string
     toolCalls: TProviderToolCall[]
+    reasoningItems?: ProviderReasoningItem[]
   }) => void
   appendToolResult: (ctx: {
     messages: TMessage[]
@@ -527,7 +531,7 @@ export async function runSharedToolLoop<
       }
     }
 
-    const { content, thinking, toolCalls, usage } = await params.streamRound({
+    const { content, thinking, toolCalls, usage, reasoningItems } = await params.streamRound({
       messages,
       signal: params.signal,
       onDelta: (full) => {
@@ -670,6 +674,7 @@ export async function runSharedToolLoop<
       content: content ?? '',
       thinking,
       toolCalls,
+      reasoningItems,
     })
 
     const planEscalation = validCalls.find((v) => v.shared.name === 'enter_plan_mode')

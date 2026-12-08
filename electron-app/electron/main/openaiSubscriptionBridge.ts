@@ -392,6 +392,15 @@ export function responseRequest(body: Json): Json {
     if (item?.type === 'function_call_output') {
       return { type: item.type, call_id: item.call_id, output: item.output }
     }
+    // Reasoning from an earlier round of this turn. With store: false only the encrypted
+    // payload can carry it back; an id would point at a copy that was never kept.
+    if (item?.type === 'reasoning' && typeof item.encrypted_content === 'string') {
+      return {
+        type: 'reasoning',
+        summary: Array.isArray(item.summary) ? item.summary : [],
+        encrypted_content: item.encrypted_content,
+      }
+    }
     throw new RequestError(400, 'Unsupported Responses input item.')
   })
   const tools = (Array.isArray(body.tools) ? (body.tools as Json[]) : [])
@@ -414,6 +423,10 @@ export function responseRequest(body: Json): Json {
     // reasons but Voidcast shows nothing.
     ...(typeof effort === 'string'
       ? { reasoning: { effort, ...(typeof summary === 'string' ? { summary } : {}) } }
+      : {}),
+    // Only the encrypted payload lets reasoning go back in the next round.
+    ...(Array.isArray(body.include) && body.include.includes('reasoning.encrypted_content')
+      ? { include: ['reasoning.encrypted_content'] }
       : {}),
     ...(tools.length
       ? {

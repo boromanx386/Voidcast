@@ -343,11 +343,71 @@ describe('parseResponsesOutput', () => {
   })
 
   it('tolerates a missing or malformed output array', () => {
-    expect(parseResponsesOutput(undefined)).toEqual({ content: '', reasoning: '', toolCalls: [] })
-    expect(parseResponsesOutput({ output: 'nope' })).toEqual({
-      content: '',
-      reasoning: '',
-      toolCalls: [],
+    const empty = { content: '', reasoning: '', toolCalls: [], reasoningItems: [] }
+    expect(parseResponsesOutput(undefined)).toEqual(empty)
+    expect(parseResponsesOutput({ output: 'nope' })).toEqual(empty)
+  })
+})
+
+describe('reasoning carried between rounds', () => {
+  const encrypted = {
+    type: 'reasoning',
+    id: 'rs_1',
+    status: 'completed',
+    summary: [{ type: 'summary_text', text: 'plan' }],
+    encrypted_content: 'ENC',
+  }
+
+  it('asks for the encrypted payload only when reasoning is on', () => {
+    expect(buildResponsesBody({ model: 'm', messages, thinkLevel: 'medium' }).include).toEqual([
+      'reasoning.encrypted_content',
+    ])
+    expect(buildResponsesBody({ model: 'm', messages, thinkLevel: 'off' }).include).toBeUndefined()
+    expect(buildResponsesBody({ model: 'm', messages }).include).toBeUndefined()
+  })
+
+  it('keeps a finished reasoning item that has an encrypted payload, without its id', () => {
+    const state = createResponsesStreamState()
+    applyResponsesStreamEvent(state, { type: 'response.output_item.done', item: encrypted })
+    applyResponsesStreamEvent(state, {
+      type: 'response.output_item.done',
+      item: { type: 'reasoning', id: 'rs_2', summary: [] },
     })
+    expect(state.reasoningItems).toEqual([
+      {
+        format: 'responses',
+        item: { type: 'reasoning', summary: encrypted.summary, encrypted_content: 'ENC' },
+      },
+    ])
+  })
+
+  it('collects them from a non-streamed payload too', () => {
+    expect(parseResponsesOutput({ output: [encrypted] }).reasoningItems).toHaveLength(1)
+  })
+
+  it('replays them before the assistant items, and ignores the Anthropic format', () => {
+    const { input } = openRouterMessagesToResponses([
+      { role: 'user', content: 'go' },
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [{ id: 'c1', type: 'function', function: { name: 't', arguments: '{}' } }],
+        reasoning_items: [
+          { format: 'anthropic', block: { type: 'thinking', thinking: 'x', signature: 's' } },
+          {
+            format: 'responses',
+            item: { type: 'reasoning', summary: [], encrypted_content: 'ENC' },
+          },
+        ],
+      },
+      { role: 'tool', content: 'ok', tool_call_id: 'c1' },
+    ])
+    expect(input.map((i) => i.type)).toEqual([
+      'message',
+      'reasoning',
+      'function_call',
+      'function_call_output',
+    ])
+    expect(input[1]).not.toHaveProperty('id')
   })
 })
