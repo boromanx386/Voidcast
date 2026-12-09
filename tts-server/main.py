@@ -951,6 +951,9 @@ _STRIP_FWD = frozenset(
         "x-api-key",
         "cookie",
         "referer",
+        # The renderer's page origin means nothing upstream, and the local ChatGPT bridge
+        # refuses any request that carries one (it only trusts this proxy).
+        "origin",
     }
 )
 

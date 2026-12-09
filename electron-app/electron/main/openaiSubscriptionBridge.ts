@@ -516,7 +516,10 @@ export function startOpenAiSubscriptionBridge(): void {
   loadAccount()
   server = http.createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    if (req.headers.host !== `${HOST}:${PORT}` || req.headers.origin) {
+    // A fixed loopback Host blocks DNS rebinding; `localhost` is the same machine, and the
+    // base URL people type. An Origin means a web page, never the Voidcast proxy.
+    const host = req.headers.host
+    if ((host !== `${HOST}:${PORT}` && host !== `localhost:${PORT}`) || req.headers.origin) {
       sendJson(res, 403, { error: { message: 'Use the local Voidcast proxy.' } })
       return
     }

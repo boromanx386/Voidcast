@@ -112,6 +112,7 @@ class DesktopAuthTests(unittest.IsolatedAsyncioTestCase):
                     "x-voidcast-upstream": "http://localhost:1234/v1/",
                     "authorization": "Bearer sk-local",
                     "cookie": "local=session",
+                    "origin": "http://localhost:5173",
                 },
                 content=b"{}",
             )
@@ -120,7 +121,7 @@ class DesktopAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(str(request.url), "http://localhost:1234/v1/chat/completions")
         self.assertEqual(request.headers["authorization"], "Bearer sk-local")
         self.assertNotIn("x-api-key", request.headers)
-        for name in ("x-voidcast-upstream", "x-voidcast-desktop-token", "cookie"):
+        for name in ("x-voidcast-upstream", "x-voidcast-desktop-token", "cookie", "origin"):
             self.assertNotIn(name, request.headers)
 
     async def test_custom_proxy_keeps_the_anthropic_key_header(self):

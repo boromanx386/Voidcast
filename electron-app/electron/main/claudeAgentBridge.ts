@@ -239,7 +239,13 @@ function userMessage(content: Block[]) {
 
 /** Plain user blocks (text and images) Claude accepts as a new turn. */
 function userBlocks(content: Msg['content']): Block[] {
-  return blocksOf(content).filter((b) => b.type === 'text' || b.type === 'image')
+  return (
+    blocksOf(content)
+      .filter((b) => b.type === 'text' || b.type === 'image')
+      // The SDK places its own 1h cache breakpoints; Voidcast's 5m ones ahead of them make
+      // the API reject the request ("a ttl='1h' block must not come after a ttl='5m' block").
+      .map(({ cache_control: _cc, ...rest }) => rest)
+  )
 }
 
 function toolResultToMcp(b: Block): CallToolResult {
@@ -586,7 +592,13 @@ function attach(s: Session, res: http.ServerResponse) {
 async function handleMessages(body: Json, res: http.ServerResponse) {
   const messages = (Array.isArray(body.messages) ? body.messages : []) as Msg[]
   if (!messages.length) throw new Error('messages is empty')
-  const key = sha([messages[0]?.role, blocksOf(messages[0].content).slice(0, 3)])
+  // Cache breakpoints move between rounds; keyed on them, round 2 would start a new session.
+  const key = sha([
+    messages[0]?.role,
+    blocksOf(messages[0].content)
+      .slice(0, 3)
+      .map(({ cache_control: _cc, ...rest }) => rest),
+  ])
   const last = messages[messages.length - 1]
   const lastBlocks = blocksOf(last.content)
   const results = last.role === 'user' ? lastBlocks.filter((b) => b.type === 'tool_result') : []
@@ -600,6 +612,10 @@ async function handleMessages(body: Json, res: http.ServerResponse) {
     s &&
     (s.closed || s.toolsSig !== toolsSig || s.model !== model || s.effort !== effortOf(body))
   ) {
+    // eslint-disable-next-line no-console -- dev-only bridge: a reset loses the SDK's cache
+    console.log(
+      `Voidcast: Claude Agent session reset (closed=${s.closed} tools=${s.toolsSig !== toolsSig} model=${s.model !== model} effort=${s.effort !== effortOf(body)})`,
+    )
     closeSession(s)
     s = undefined
   }
@@ -643,6 +659,16 @@ async function handleMessages(body: Json, res: http.ServerResponse) {
     return
   }
 
+  // A restart replays the chat as a checkpoint and loses the SDK's cache: say why it happened.
+  const why = !s
+    ? sessions.size
+      ? 'no session for this chat'
+      : 'first request'
+    : results.length
+      ? `tool results do not match held calls (held ${s.held.length}, results ${results.length})`
+      : `busy=${s.busy} held=${s.held.length} seen=${s.seenLen} len=${messages.length}`
+  // eslint-disable-next-line no-console -- dev-only bridge, see why a chat lost its session
+  console.log(`Voidcast: Claude Agent new session (${why})`)
   if (s) closeSession(s)
   const fresh = await startSession(key, body, messages)
   attach(fresh, res)
