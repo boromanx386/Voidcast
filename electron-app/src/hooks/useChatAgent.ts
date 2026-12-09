@@ -115,6 +115,12 @@ import type {
   UiMessage,
 } from '@/types/chat'
 import { recordTurnToolUse } from '@/lib/turnToolRecord'
+import {
+  loopTranscriptKey,
+  planLoopReplay,
+  sanitizeTranscriptForStorage,
+  transcriptsToCollapse,
+} from '@/lib/loopTranscript'
 import { normalizeAgentChatMode } from '@/types/chat'
 import type { TerminalLine } from '@/types/coding'
 import type { TtsReadOptions } from '@/hooks/useTtsPlayback'
@@ -895,17 +901,42 @@ export function useChatAgent(deps: UseChatAgentDeps) {
         subAgentPanel: emptySubAgentPanelState(),
       }))
 
+      // Earlier turns go back as they were sent while the request stays within half the
+      // window; past that the oldest fall back to their tool record. Their transcripts are
+      // dropped for good, so the history changes once and is append-only again after it.
+      const turnSummary = opts?.contextWindow?.summary ?? hiddenContextSummary
+      const turnThroughIndex = opts?.contextWindow?.throughIndex ?? contextCompressedThroughIndex
+      const replayKey = loopTranscriptKey(turnSettings)
+      const replayIds = planLoopReplay({
+        history: sliceUiHistoryForContext(
+          isEdit ? historyBeforeCurrentUserTurn(activeHistory) : activeHistory,
+          turnSummary,
+          turnThroughIndex,
+        ),
+        key: replayKey,
+        maxTokens: resolveContextLimit(turnSettings).maxTokens,
+        newUserText: text,
+      })
+      const collapseIds = new Set(transcriptsToCollapse(activeHistory, replayIds))
+      const withoutCollapsed = (list: UiMessage[]): UiMessage[] =>
+        list.map((m) => {
+          if (!collapseIds.has(m.id)) return m
+          const { loopTranscript: _dropped, ...rest } = m
+          return rest
+        })
+      const turnHistory = collapseIds.size ? withoutCollapsed(activeHistory) : activeHistory
+      if (collapseIds.size) setMsgs(withoutCollapsed)
+
       const turnContext = await buildAgentTurnContext({
         settings: turnSettings,
         codingProjectPath: turnCodingProjectPath,
         // On an edit or handoff the history already ends with this turn's user message.
-        activeHistory: isEdit ? historyBeforeCurrentUserTurn(activeHistory) : activeHistory,
+        activeHistory: isEdit ? historyBeforeCurrentUserTurn(turnHistory) : turnHistory,
         text,
         queued,
         queuedFiles,
-        hiddenContextSummary: opts?.contextWindow?.summary ?? hiddenContextSummary,
-        contextCompressedThroughIndex:
-          opts?.contextWindow?.throughIndex ?? contextCompressedThroughIndex,
+        hiddenContextSummary: turnSummary,
+        contextCompressedThroughIndex: turnThroughIndex,
         imageVisionCache: turnVisionCacheRef.current,
         codingContextMemo: turnMemoRef.current,
         activeCodingProcesses: filterProcessesForAgent(activeCodingProcesses, {
@@ -1042,6 +1073,39 @@ export function useChatAgent(deps: UseChatAgentDeps) {
       let submittedPlan: PlanArtifact | null = null
       let turnLogMutable = emptyCodingTurnLog()
       let turnTools: TurnToolUse[] = []
+      // This turn as sent, for replay in later turns; copied because the loop keeps mutating.
+      let sentTranscript: unknown[] | null = null
+      const transcriptFormat = resolveCloudLlmChatConfig(turnSettings) ? 'openrouter' : 'ollama'
+      let turnRecordsSaved = false
+      const saveTurnRecords = () => {
+        // Once only: a later save could bring back a transcript the next turn already dropped.
+        if (turnRecordsSaved) return
+        turnRecordsSaved = true
+        const sent =
+          sentTranscript ??
+          (transcriptFormat === 'openrouter'
+            ? ollamaMessagesToOpenRouter(history.slice(-1))
+            : history.slice(-1))
+        const transcript = sanitizeTranscriptForStorage(replayKey, transcriptFormat, sent)
+        if (transcript && usage?.prompt_eval_count) {
+          transcript.requestTokens = usage.prompt_eval_count
+        }
+        const tools = useTools ? turnTools : undefined
+        setMsgs((prev) =>
+          prev.map((m) =>
+            m.id === asstId
+              ? {
+                  ...m,
+                  ...(tools ? { turnTools: tools } : {}),
+                  ...(transcript ? { loopTranscript: transcript } : {}),
+                }
+              : m,
+          ),
+        )
+      }
+      // Steer sends the next turn right after Stop, before this run unwinds to `finally`;
+      // saving on abort lets that turn find this one's rounds instead of dropping every replay.
+      ac.signal.addEventListener('abort', saveTurnRecords, { once: true })
 
       // Keep shared file-cache ref in sync when this run is the visible chat (tools that read it outside params).
       if (isViewingThisRun()) {
@@ -1052,6 +1116,11 @@ export function useChatAgent(deps: UseChatAgentDeps) {
         if (useTools) {
           const commonToolParams = {
             initialMessages: history,
+            onTranscript: (messages: readonly unknown[], initialLength: number) => {
+              sentTranscript = JSON.parse(
+                JSON.stringify(messages.slice(Math.max(0, initialLength - 1))),
+              ) as unknown[]
+            },
             rawUserText: text,
             modelOptions: turnModelOptions,
             toolsEnabled: turnSettings.toolsEnabled,
@@ -1480,11 +1549,6 @@ export function useChatAgent(deps: UseChatAgentDeps) {
           }
         }
 
-        if (useTools) {
-          const tools = turnTools
-          setMsgs((prev) => prev.map((m) => (m.id === asstId ? { ...m, turnTools: tools } : m)))
-        }
-
         if (turnSettings.toolsEnabled.coding && isImplementAgentMode(turnAgentMode)) {
           const evidence = summarizeCodingTurnEvidence(turnLogMutable)
           setMsgs((prev) =>
@@ -1545,6 +1609,8 @@ export function useChatAgent(deps: UseChatAgentDeps) {
           void playNotificationSound('error', { volume: turnSettings.notificationSoundVolume })
         }
       } finally {
+        // Success, Stop and error alike: "continue" needs what the stopped turn already saw.
+        saveTurnRecords()
         // Freeze the per-turn duration chip (covers normal, abort and error exits).
         const turnEndedAt = Date.now()
         setMsgs((prev) =>

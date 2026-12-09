@@ -20,6 +20,7 @@ import {
 import { buildToolImageCatalog, type PendingChatImage } from '@/lib/chatImageCatalog'
 import { buildCodingMemoHint, type CodingContextMemo } from '@/lib/codingContextMemo'
 import { formatTurnToolRecord } from '@/lib/turnToolRecord'
+import { transcriptWithoutReasoning } from '@/lib/loopTranscript'
 import { buildActiveProcessesHint, type ActiveCodingProcess } from '@/lib/codingActiveProcesses'
 import type { ImageVisionCache } from '@/lib/imageVisionCache'
 import { formatLongMemoryContext, searchMemories } from '@/lib/longMemoryStorage'
@@ -175,9 +176,23 @@ export async function buildAgentTurnContext(
     pendingToolRecord = ''
     return r
   }
-  const priorHistory: HistoryTurn[] = historyForApi.reduce<HistoryTurn[]>((acc, x) => {
+  const priorHistory: HistoryTurn[] = historyForApi.reduce<HistoryTurn[]>((acc, x, i) => {
     if (x.role === 'user') {
       const toolRecord = takeToolRecord()
+      // A kept turn goes back exactly as it was sent: its user message (runtime tail and the
+      // previous turn's tool record already inside) and every round, so the cache holds.
+      const next = historyForApi[i + 1]
+      if (next?.role === 'assistant' && next.loopTranscript) {
+        acc.push({
+          role: 'user',
+          content: '',
+          native:
+            settings.llmThinkLevel === 'off'
+              ? transcriptWithoutReasoning(next.loopTranscript)
+              : next.loopTranscript,
+        })
+        return acc
+      }
       const fileHint = x.fileAttachments?.length
         ? [
             'Attached files in this user turn:',

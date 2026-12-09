@@ -1,9 +1,11 @@
 import type { OllamaApiMessage } from '@/lib/ollama'
-import type { UiMessage } from '@/types/chat'
+import type { LoopTranscript, UiMessage } from '@/types/chat'
 
 export type HistoryTurn = {
   role: 'user' | 'assistant'
   content: string
+  /** An earlier turn replayed as sent (user message and rounds); `content` is then unused. */
+  native?: LoopTranscript
   /** User turns only; raw base64 for Ollama. */
   images?: string[]
   /** User turns only; optional file names for attached images. */
@@ -307,6 +309,11 @@ export function buildOllamaMessages(
     out.push({ role: 'system', content: stableSys })
   }
   for (const m of priorMessages) {
+    if (m.native) {
+      if (m.native.format === 'ollama') out.push(...m.native.messages)
+      else out.push({ role: 'native', messages: m.native.messages })
+      continue
+    }
     if (m.role === 'user' && m.images?.length) {
       out.push({ role: 'user', content: m.content, images: m.images })
     } else {

@@ -641,6 +641,11 @@ export async function postJsonWithRetry(
 export function ollamaMessagesToOpenRouter(messages: OllamaApiMessage[]): OpenRouterMessage[] {
   const out: OpenRouterMessage[] = []
   for (const m of messages) {
+    if (m.role === 'native') {
+      // A replayed earlier turn: already in this wire shape, and must stay byte-identical.
+      out.push(...m.messages)
+      continue
+    }
     if (m.role === 'tool') {
       out.push({
         role: 'tool',

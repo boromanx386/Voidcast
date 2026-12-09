@@ -473,5 +473,6 @@ export async function runOllamaChatWithTools(
     onToolResult: params.onToolResult,
     onEscalateToPlan: params.onEscalateToPlan,
     onDebugEvent: params.onDebugEvent,
+    onTranscript: params.onTranscript,
   })
 }

@@ -11,10 +11,15 @@ import { sanitizeImageToolResultForLlm } from '@/lib/openrouterImage'
 import type { ProviderReasoningItem } from '@/lib/openrouter'
 
 /** Strip all http(s) URLs from message content so the model can't recycle
- *  hallucinated URLs from previous rounds when it skips tool calls. */
-function stripUrlsFromMessages(messages: Array<{ content?: string | unknown }>): void {
+ *  hallucinated URLs from previous rounds when it skips tool calls. Earlier turns keep their
+ *  URLs on purpose: they are replayed byte-identical for the prompt cache. */
+function stripUrlsFromMessages(
+  messages: Array<{ content?: string | unknown }>,
+  /** Only this turn's rounds: earlier turns are replayed verbatim and must stay byte-identical. */
+  from: number,
+): void {
   const urlRegex = /https?:\/\/[^\s)>]+/g
-  for (const msg of messages) {
+  for (const msg of messages.slice(from)) {
     if (typeof msg.content === 'string') {
       msg.content = msg.content.replace(urlRegex, '[URL removed]')
     }
@@ -234,6 +239,12 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
    * the whole turn).
    */
   keepRecalledImageRounds?: number
+  /**
+   * The conversation exactly as the next request sends it, called before every model call.
+   * `initialLength` is where this turn's rounds start, so the caller can keep them for
+   * replay in later turns. Copy what you keep: the loop goes on mutating this array.
+   */
+  onTranscript?: (messages: readonly TMessage[], initialLength: number) => void
   onNoToolCalls?: (ctx: {
     round: number
     messages: TMessage[]
@@ -531,6 +542,7 @@ export async function runSharedToolLoop<
       }
     }
 
+    params.onTranscript?.(messages, params.initialMessages.length)
     const { content, thinking, toolCalls, usage, reasoningItems } = await params.streamRound({
       messages,
       signal: params.signal,
@@ -631,7 +643,7 @@ export async function runSharedToolLoop<
     }
 
     if (validCalls.length === 0) {
-      stripUrlsFromMessages(messages)
+      stripUrlsFromMessages(messages, params.initialMessages.length)
 
       const handled = await params.onNoToolCalls?.({
         round,
@@ -862,6 +874,7 @@ export async function runSharedToolLoop<
     params.appendToolBudgetExhaustedReprompt(messages)
     debug({ t: 'reprompt', round: params.maxToolRounds, kind: 'budget-exhausted' })
     params.onToolPhase?.(null)
+    params.onTranscript?.(messages, params.initialMessages.length)
     const wrap = await params.streamRound({
       messages,
       signal: params.signal,

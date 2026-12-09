@@ -1,4 +1,5 @@
 import { normalizeBaseUrl, standardThinkLevel, type LlmThinkLevel } from './settings'
+import type { OpenRouterMessage } from './openrouter'
 
 export function toOllamaThinkBodyValue(level: LlmThinkLevel): boolean | string {
   if (level === 'off') return false
@@ -34,6 +35,11 @@ export type OllamaApiMessage =
       tool_calls?: OllamaToolCall[]
     }
   | { role: 'tool'; content: string; tool_name: string }
+  /**
+   * An earlier turn replayed in the cloud wire shape it was sent in. Only the cloud path sees
+   * it, and `ollamaMessagesToOpenRouter` puts the messages back unchanged.
+   */
+  | { role: 'native'; messages: OpenRouterMessage[]; content?: undefined }
 
 /** @deprecated use OllamaApiMessage — kept for imports expecting short name */
 export type ChatMessage = OllamaApiMessage

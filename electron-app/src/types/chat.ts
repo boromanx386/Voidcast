@@ -101,6 +101,19 @@ export type AgentProgressBlock = {
   content: string
 }
 
+/** See UiMessage.loopTranscript. Messages are in the wire shape of the loop that ran. */
+export type LoopTranscript = {
+  /** `provider:modelRef` — replayed only to the same model. */
+  key: string
+  /** Rough size (chars / 4) for the half-the-window replay limit. */
+  approxTokens: number
+  /** Prompt tokens the provider reported for the turn's last request, when it did. */
+  requestTokens?: number
+} & (
+  | { format: 'ollama'; messages: OllamaApiMessage[] }
+  | { format: 'openrouter'; messages: OpenRouterMessage[] }
+)
+
 export type TurnToolUse = {
   name: string
   calls: number
@@ -164,6 +177,11 @@ export type UiMessage = {
    */
   turnTools?: TurnToolUse[]
   /**
+   * Assistant only: the turn as sent (user message and every round), replayed verbatim in
+   * later turns. Removed for good once the turn falls back to its tool record.
+   */
+  loopTranscript?: LoopTranscript
+  /**
    * Assistant only: tool-log evidence for Agent/Team coding turns (files, shell, git).
    * Language-neutral; derived from CodingTurnLog, not assistant prose.
    */
@@ -180,6 +198,8 @@ export type UiMessage = {
 }
 
 import type { CodingContextMemo } from '@/lib/codingContextMemo'
+import type { OllamaApiMessage } from '@/lib/ollama'
+import type { OpenRouterMessage } from '@/lib/openrouter'
 import type { LlmThinkLevel } from '@/lib/settings'
 import type { ImageVisionCache } from '@/lib/imageVisionCache'
 import type { SubAgentPanelState } from '@/lib/subAgentPanelState'

@@ -46,6 +46,11 @@ export interface ChatWithToolsCommonParams {
   contextMaxTokens?: number
   /** Per-round debug log sink (VOIDCAST_AGENT_DEBUG=1). */
   onDebugEvent?: (event: AgentLoopDebugEvent) => void
+  /**
+   * The loop's messages before each model call, in the agent's own wire shape; this turn's
+   * rounds start at `initialLength - 1` (the as-sent user message). Copy what you keep.
+   */
+  onTranscript?: (messages: readonly unknown[], initialLength: number) => void
   ttsBaseUrl: string
   signal?: AbortSignal
   onDelta: (fullText: string) => void
