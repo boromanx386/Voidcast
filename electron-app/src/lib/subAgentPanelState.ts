@@ -331,6 +331,9 @@ export function applyCodingDone(prev: SubAgentPanelState, formatted: string): Su
   const text = formatted.trim() || '[Sub-agent returned no digest.]'
   const isErr = /^\s*error\b/i.test(text) || /\berror\s*:/i.test(text)
   const isPartial = /round budget|max rounds|without done|synthesized|stopped at/i.test(text)
+  // The batch typecheck runs after every worker settled, so no slot carries its
+  // failure; without this a failed typecheck still showed a green card.
+  const typecheckFailed = /^Typecheck after all workers:.*(error\(s\)|failed)/im.test(text)
 
   // A worker that already reported done/error through its own event keeps that verdict.
   // The digest is the model's own prose, and a clean worker that writes "400 { error: … }"
@@ -377,12 +380,14 @@ export function applyCodingDone(prev: SubAgentPanelState, formatted: string): Su
   const hasWorkers = workers.length > 0
   const anyWorkerErr = hasWorkers && workers.some((w) => w.status === 'error')
   const panelErr = hasWorkers ? anyWorkerErr : isErr
-  const level: SubAgentPanelLevel = panelErr ? 'err' : isPartial ? 'warn' : 'ok'
+  const level: SubAgentPanelLevel = panelErr ? 'err' : isPartial || typecheckFailed ? 'warn' : 'ok'
   const summary =
     workers.length > 1
       ? anyWorkerErr
         ? `Workers finished with errors (${workers.length})`
-        : `Workers finished (${workers.length})`
+        : typecheckFailed
+          ? `Workers finished, typecheck failed (${workers.length})`
+          : `Workers finished (${workers.length})`
       : prev.kind === 'explore'
         ? 'Explore complete'
         : 'Sub-agent complete'
@@ -394,7 +399,7 @@ export function applyCodingDone(prev: SubAgentPanelState, formatted: string): Su
     collapsed: true,
     kind: prev.kind === 'idle' ? (workers.length ? 'workers' : 'explore') : prev.kind,
     title: prev.kind === 'explore' ? 'EXPLORE' : workers.length ? 'WORKERS' : prev.title,
-    progress: panelErr ? 'error' : isPartial ? 'partial' : 'done',
+    progress: panelErr ? 'error' : isPartial || typecheckFailed ? 'partial' : 'done',
     text,
     events: pushEvent(prev.events, summary, level),
     workers,

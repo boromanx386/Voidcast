@@ -65,6 +65,17 @@ describe('subAgentPanel reducers', () => {
     expect(s.workers.every((w) => w.status === 'done')).toBe(true)
   })
 
+  it('a failed batch typecheck marks the card partial, not done', () => {
+    const report = (verdict: string) =>
+      `Coding workers finished (2):\nTypecheck after all workers: ${verdict}\nFiles touched by workers (1): a.ts\n---\nWORKER 1:\nDone A\n---\nWORKER 2:\nDone B`
+    const start = () => applyCodingStart(emptySubAgentPanelState(), 'WORKERS 1–2 · starting')
+    const failed = applyCodingDone(start(), report('check_types: 2 error(s) in electron-app'))
+    expect(failed.progress).toBe('partial')
+    expect(failed.workers.every((w) => w.status === 'done')).toBe(true)
+    const clean = applyCodingDone(start(), report('check_types: clean (electron-app)'))
+    expect(clean.progress).toBe('done')
+  })
+
   it('flags explore partial completion and auto-collapses', () => {
     let s = applyCodingStart(emptySubAgentPanelState(), 'SUB_AGENT · EXPLORE (8/8)')
     expect(s.collapsed).toBe(false)

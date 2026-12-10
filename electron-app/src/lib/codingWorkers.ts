@@ -1333,7 +1333,9 @@ export async function runCodingWorkers(opts: RunCodingWorkersOpts): Promise<stri
     for (const ok of check.verified) emitBatchEvent(opts.ui, ok, 'ok')
     for (const failed of check.failures) emitBatchEvent(opts.ui, failed, 'err')
     for (const note of check.skipped ?? []) emitBatchEvent(opts.ui, note, 'info')
-    withStructured += `\n\n${formatBatchTypeCheck(check)}`
+    // Right under the header: the UI copy of the report is cut at 4000 chars, and
+    // the verdict must survive that cut.
+    withStructured = withStructured.replace('\n', `\n${formatBatchTypeCheck(check)}\n`)
   }
   opts.ui?.onCodingDone?.(
     withStructured.length > 4000 ? `${withStructured.slice(0, 4000)}…` : withStructured,
