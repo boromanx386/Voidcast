@@ -210,7 +210,7 @@ describe('long memory retrieval', () => {
 describe('save_memory tool', () => {
   test('an over-long text is refused with its length, not cut', async () => {
     const out = await handleSaveMemory(
-      { kind: 'fact', text: `User ${'x'.repeat(LONG_MEMORY_TEXT_MAX_CHARS)}` },
+      { scope: 'user', kind: 'fact', text: `User ${'x'.repeat(LONG_MEMORY_TEXT_MAX_CHARS)}` },
       {} as never,
     )
     expect(out).toContain('Error: memory not saved')

@@ -1,4 +1,11 @@
-import { readAgentSkillBody } from '@/lib/agentSkills'
+import { loadProjectAgentInstructions, readAgentSkillBody } from '@/lib/agentSkills'
+import { invokeWriteCodingFile } from '@/lib/codingTools'
+import {
+  PROJECT_MEMORY_HEADING,
+  appendProjectRule,
+  normalizeProjectRule,
+  pickProjectMemoryFile,
+} from '@/lib/projectMemory'
 import { formatPlanProgressToolResult, planArtifactFromSubmitArgs } from '@/lib/planArtifact'
 import { sanitizeCandidate } from '@/lib/longMemoryExtract'
 import { upsertMemories } from '@/lib/longMemoryStorage'
@@ -47,15 +54,63 @@ export const handleReadSkill: ToolHandlerFn = async (args, ctx) => {
   return `Skill "${res.name}" instructions:\n\n${res.content}`
 }
 
-export const handleSaveMemory: ToolHandlerFn = async (args) => {
+/** Append a rule to the project's AGENTS.md (or CLAUDE.md), then reload the prompt copy. */
+async function saveProjectRule(projectPath: string, rule: string): Promise<string> {
+  const read = window.voidcast?.readProjectAgentInstructions
+  if (typeof read !== 'function') return 'Error: project memory is not available in this build.'
+  // Read through the bridge, not the cached prompt copy: that one may be truncated.
+  const res = await read({ projectPath })
+  if (!res.ok) return `Error: could not read the project instructions: ${res.error}`
+  const fileName = pickProjectMemoryFile(res.files.map((f) => f.fileName))
+  const current = res.files.find((f) => f.fileName === fileName)?.content ?? ''
+  const next = appendProjectRule(current, rule)
+  if (!next.added) return `OK: ${fileName} already has this rule; nothing changed.`
+  const written = await invokeWriteCodingFile(projectPath, fileName, next.content)
+  if (!written.ok) return `Error: could not write ${fileName}: ${written.text}`
+  await loadProjectAgentInstructions({ force: true, projectPath })
+  return (
+    `OK: added to ${fileName} under "${PROJECT_MEMORY_HEADING}": - ${normalizeProjectRule(rule)}. ` +
+    'Every agent working on this project reads it; the user sees the change in git diff.'
+  )
+}
+
+export const handleSaveMemory: ToolHandlerFn = async (args, ctx) => {
+  const scope = parseToolValueAsString(args.scope).trim().toLowerCase()
+  // No default on purpose: the old default sent repo rules into global memory.
+  if (scope !== 'user' && scope !== 'project') {
+    return (
+      'Error: memory not saved. Set "scope": "user" for a fact or preference about the user ' +
+      'that holds in every chat, or "project" for a rule about working in the open project ' +
+      '(it is added to its AGENTS.md).'
+    )
+  }
   const text = parseToolValueAsString(args.text).trim().replace(/\s+/g, ' ')
   // Refuse rather than cut: a silently truncated memory loses its ending and nobody notices.
   if (text.length > LONG_MEMORY_TEXT_MAX_CHARS) {
     return (
       `Error: memory not saved. The text is ${text.length} characters, the limit is ` +
-      `${LONG_MEMORY_TEXT_MAX_CHARS}. Shorten it to one short sentence about the user and call ` +
-      'save_memory again. Project plans and notes belong in the repository, not in memory.'
+      `${LONG_MEMORY_TEXT_MAX_CHARS}. Shorten it to one short sentence and call ` +
+      'save_memory again.'
     )
+  }
+  if (scope === 'project') {
+    const projectPath = (ctx.codingProjectPath || '').trim()
+    if (!projectPath) {
+      return (
+        'Error: memory not saved. This chat has no project folder, so there is no AGENTS.md ' +
+        'to add the rule to. Ask the user to bind a project folder, or use scope "user" if ' +
+        'the rule really holds in every chat.'
+      )
+    }
+    // Same secret filter as user memory; the kind is irrelevant for a file rule.
+    if (!sanitizeCandidate({ kind: 'constraint', text })) {
+      return 'Error: memory not saved. It needs at least 6 characters and no secret-looking values.'
+    }
+    try {
+      return await saveProjectRule(projectPath, text)
+    } catch (e) {
+      return e instanceof Error ? `Error: failed to save the rule: ${e.message}` : String(e)
+    }
   }
   // Same filter as the extract flow, so the agent cannot store secret-shaped values.
   const candidate = sanitizeCandidate({

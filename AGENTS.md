@@ -127,3 +127,7 @@ A user-visible change ships with its paperwork:
 - React: function components + hooks; shared state lives in `src/hooks/`.
 - Python: keep it `ruff`-clean.
 - Comments explain **why**, not what. Short, English, no decoration.
+
+## User preferences
+
+- Commit finished, verified work right away without asking for confirmation; pushing still needs approval.

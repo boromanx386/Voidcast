@@ -21,7 +21,7 @@ Options **auto-save as you change them**. There is no Save button — every togg
 
 ## Agent access to settings
 
-The chat agent cannot change settings: there is no settings tool. Everything on this screen is set by you. The one thing the agent can write is long-term memory, through `save_memory` (see [General](general.md#long-term-memory)).
+The chat agent cannot change settings: there is no settings tool. Everything on this screen is set by you. The one thing the agent can write is long-term memory, through `save_memory` (see [General](general.md#long-term-memory)); with `scope: "project"` that tool writes to the project's `AGENTS.md` instead.
 
 Cloud API keys are listed in `AGENT_HIDDEN_SETTINGS_FIELDS` (`openrouterApiKey`, `nvidiaApiKey`, `deepseekApiKey`, `opencodeGoApiKey`, `runwareApiKey`) and are never shown to the agent; the `apiKey` of every `customProviders` profile is blanked the same way.
 

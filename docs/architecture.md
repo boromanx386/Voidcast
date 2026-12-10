@@ -86,7 +86,7 @@ Specialized state hooks live in `src/hooks/`:
 - **Model types:** `AppSettings` and `CodingSettings`, plus provider enums (`LlmProvider`, `TtsProvider`, `SttProvider`, `ImageProvider`), `VoiceMode`, `LlmThinkLevel`, `AgentChatMode` (`agent` | `plan` | `team`), `UiTheme`, `ToolsEnabled`, `SubAgentConfig`, and the image/music profile types.
 - **Storage:** settings persist in `localStorage` under `voidcast-settings-v1`.
 - **Pipeline:** `loadSettings()` reads + normalizes (migrating legacy shapes, applying clamps), `saveSettings()` writes back, and normalizer functions produce a complete well-typed settings object. Clamp helpers enforce bounds (e.g. `clampCodingPanelWidth`, `clampCodingFileTreeHeight`).
-- **Agent editability:** the agent has no settings tool; it writes only long-term memory (`save_memory`). API-key fields are hidden from it (`AGENT_HIDDEN_SETTINGS_FIELDS`).
+- **Agent editability:** the agent has no settings tool; it writes only long-term memory (`save_memory`, which with `scope: "project"` appends to the project's `AGENTS.md` instead — `lib/projectMemory.ts`). API-key fields are hidden from it (`AGENT_HIDDEN_SETTINGS_FIELDS`).
 - **Cross-cutting constants:** coding splitter defaults/bounds, OpenRouter TTS/image model defaults, Runware configured image/music models, sub-agent token defaults (16K/ctx, 2K out).
 
 `src/types/` holds the shared domain types: `voidcast.ts` (Screen), `chat.ts` (AgentChatMode, `normalizeChatThinkLevel`, `UiMessage` including `plan`, `subAgentActivity`, and `agentProgress`), `coding.ts`, and `longMemory.ts`.
