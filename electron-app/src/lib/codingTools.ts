@@ -72,7 +72,9 @@ export async function invokeCodingWatchProject(
   return { ok: true }
 }
 
-export function subscribeCodingFsChange(callback: () => void): () => void {
+export function subscribeCodingFsChange(
+  callback: (gitHistoryChanged: boolean) => void,
+): () => void {
   const fn = window.voidcast?.onCodingFsChange
   if (!fn) return () => {}
   return fn(callback)
@@ -308,6 +310,7 @@ export async function invokeCodingGit(
     | { mode: 'log'; logMaxCount?: number; logPath?: string }
     | { mode: 'history'; logMaxCount?: number; logSkip?: number }
     | { mode: 'commitFiles'; showRef: string }
+    | { mode: 'commitDiff'; showRef: string; showPath: string; previousPath?: string }
     | { mode: 'show'; showRef?: string; showPath?: string }
     | { mode: 'stage'; path: string }
     | { mode: 'unstage'; path: string }
@@ -349,12 +352,8 @@ export async function invokeCodingGit(
                 logMaxCount: options.logMaxCount,
                 logSkip: options.logSkip,
               }
-            : options.mode === 'commitFiles'
-              ? {
-                  projectPath,
-                  mode: 'commitFiles' as const,
-                  showRef: options.showRef,
-                }
+            : options.mode === 'commitFiles' || options.mode === 'commitDiff'
+              ? { projectPath, ...options }
               : options.mode === 'show'
                 ? {
                     projectPath,

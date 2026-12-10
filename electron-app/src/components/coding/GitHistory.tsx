@@ -20,15 +20,6 @@ type Props = {
   refreshKey: string
 }
 
-/** `git show` prepends the commit message; the panel only wants the diff itself. */
-function stripCommitHeader(text: string): string {
-  const normalized = text.replace(/\r\n/g, '\n')
-  const diffAt = normalized.indexOf('\ndiff --git ')
-  if (diffAt >= 0) return normalized.slice(diffAt + 1)
-  if (normalized.startsWith('diff --git ')) return normalized
-  return normalized
-}
-
 function refChipLabel(ref: GitCommitRef): string {
   if (ref.kind === 'head') return `HEAD → ${ref.label}`
   if (ref.kind === 'tag') return `tag: ${ref.label}`
@@ -70,7 +61,7 @@ export function GitHistory({ projectPath, refreshKey }: Props) {
   const [diffError, setDiffError] = useState<string | null>(null)
   const [copiedHash, setCopiedHash] = useState<string | null>(null)
   const requestRef = useRef(0)
-  const prevProjectRef = useRef(projectPath)
+  const diffRequestRef = useRef(0)
 
   const loadHistory = useCallback(
     async (skip: number, append: boolean) => {
@@ -114,19 +105,8 @@ export function GitHistory({ projectPath, refreshKey }: Props) {
   )
 
   useEffect(() => {
-    if (prevProjectRef.current !== projectPath) {
-      prevProjectRef.current = projectPath
-      setFilesByHash({})
-      setFilesLoading({})
-      setFilesErrors({})
-      setExpandedHash(null)
-      setSelectedFile(null)
-      setDiffText('')
-      setDiffError(null)
-      setQuery('')
-    }
     void loadHistory(0, false)
-  }, [loadHistory, projectPath, refreshKey])
+  }, [loadHistory, refreshKey])
 
   const loadFiles = useCallback(
     async (commit: GitCommitEntry) => {
@@ -159,42 +139,51 @@ export function GitHistory({ projectPath, refreshKey }: Props) {
     [projectPath],
   )
 
+  const closeDiff = useCallback(() => {
+    diffRequestRef.current++
+    setSelectedFile(null)
+    setDiffText('')
+    setDiffError(null)
+    setDiffLoading(false)
+  }, [])
+
   const toggleCommit = useCallback(
     (commit: GitCommitEntry) => {
+      closeDiff()
       if (expandedHash === commit.hash) {
         setExpandedHash(null)
         return
       }
       setExpandedHash(commit.hash)
-      setSelectedFile(null)
-      setDiffText('')
-      setDiffError(null)
       if (!filesByHash[commit.hash]) void loadFiles(commit)
     },
-    [expandedHash, filesByHash, loadFiles],
+    [closeDiff, expandedHash, filesByHash, loadFiles],
   )
 
   const openFileDiff = useCallback(
     async (commit: GitCommitEntry, file: GitCommitFile) => {
+      const token = ++diffRequestRef.current
       setSelectedFile({ hash: commit.hash, path: file.path })
       setDiffLoading(true)
       setDiffError(null)
       setDiffText('')
       try {
         const res = await invokeCodingGit(projectPath, {
-          mode: 'show',
+          mode: 'commitDiff',
           showRef: commit.hash,
           showPath: file.path,
+          previousPath: file.previousPath,
         })
+        if (diffRequestRef.current !== token) return
         if (!res.ok) {
           setDiffError(res.text || 'Failed to load diff.')
           return
         }
-        setDiffText(stripCommitHeader(res.text))
+        setDiffText(res.text)
       } catch {
-        setDiffError('Failed to load diff.')
+        if (diffRequestRef.current === token) setDiffError('Failed to load diff.')
       } finally {
-        setDiffLoading(false)
+        if (diffRequestRef.current === token) setDiffLoading(false)
       }
     },
     [projectPath],
@@ -387,11 +376,7 @@ export function GitHistory({ projectPath, refreshKey }: Props) {
                               </span>
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setSelectedFile(null)
-                                  setDiffText('')
-                                  setDiffError(null)
-                                }}
+                                onClick={closeDiff}
                                 title="Close diff"
                                 aria-label="Close diff"
                                 className="shrink-0 rounded px-1 font-mono text-[10px] text-void-dim hover:bg-void-mid/40 hover:text-void-light"

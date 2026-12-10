@@ -287,6 +287,7 @@ export function CodingPanel({
   const [previewDiffStaged, setPreviewDiffStaged] = useState(false)
   /** Local bump so panel RUN also reloads git colors. */
   const [localGitBump, setLocalGitBump] = useState(0)
+  const [localGitHistoryBump, setLocalGitHistoryBump] = useState(0)
   const [gitStatusByPath, setGitStatusByPath] = useState<Map<string, GitStatusEntry>>(
     () => new Map(),
   )
@@ -747,9 +748,10 @@ export function CodingPanel({
       return
     }
     void invokeCodingWatchProject(projectPath)
-    const unsub = subscribeCodingFsChange(() => {
+    const unsub = subscribeCodingFsChange((gitHistoryChanged) => {
       void refreshFileTreeInPlace()
       setLocalGitBump((n) => n + 1)
+      if (gitHistoryChanged) setLocalGitHistoryBump((n) => n + 1)
     })
     return () => {
       unsub()
@@ -1066,6 +1068,7 @@ export function CodingPanel({
         setCommitMessage('')
         setCommitOpen(false)
         setLocalGitBump((n) => n + 1)
+        setLocalGitHistoryBump((n) => n + 1)
       } finally {
         setCommitBusy(false)
       }
@@ -1410,8 +1413,9 @@ export function CodingPanel({
           if (showGit) {
             return (
               <GitHistory
+                key={projectPath}
                 projectPath={projectPath}
-                refreshKey={`${projectPath}|${gitRevision}|${localGitBump}`}
+                refreshKey={`${gitRevision}|${localGitHistoryBump}`}
               />
             )
           }

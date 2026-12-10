@@ -354,8 +354,9 @@ contextBridge.exposeInMainWorld('voidcast', {
     ipcRenderer.on('voidcast:mcp-status-changed', listener)
     return () => ipcRenderer.removeListener('voidcast:mcp-status-changed', listener)
   },
-  onCodingFsChange: (callback: () => void) => {
-    const listener = () => callback()
+  onCodingFsChange: (callback: (gitHistoryChanged: boolean) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, gitHistoryChanged: boolean) =>
+      callback(gitHistoryChanged)
     ipcRenderer.on('voidcast:coding-fs-change', listener)
     return () => ipcRenderer.removeListener('voidcast:coding-fs-change', listener)
   },
@@ -506,6 +507,7 @@ contextBridge.exposeInMainWorld('voidcast', {
       | 'log'
       | 'history'
       | 'commitFiles'
+      | 'commitDiff'
       | 'show'
       | 'stage'
       | 'unstage'
@@ -525,6 +527,7 @@ contextBridge.exposeInMainWorld('voidcast', {
     logPath?: string
     showRef?: string
     showPath?: string
+    previousPath?: string
     stashMessage?: string
     stashRef?: string
     stashIncludeUntracked?: boolean

@@ -4,8 +4,8 @@
  * Main runs `git log --format=%H%x1f%P%x1f%an%x1f%aI%x1f%D%x1f%s%x1e` (unit
  * separator between fields, record separator between commits) so subjects and
  * author names never break parsing. Commit details come from
- * `git show --raw --numstat --format=`, whose raw lines carry the status and
- * paths and whose numstat lines (same order) carry +adds/-dels.
+ * NUL-delimited `git show --raw --numstat -z` output, with status records
+ * followed by numstat records in the same order.
  */
 
 /** One ref pointing at a commit, from `%D` decorations. */
@@ -131,67 +131,45 @@ export function filterGitCommits(commits: GitCommitEntry[], query: string): GitC
   )
 }
 
-/** Expand numstat's `{old => new}` rename shorthand to the new path. */
-function expandNumstatRenamePath(rawPath: string): string {
-  const m = rawPath.match(/^(.*)\{([^}]*?) => ([^}]*?)\}(.*)$/)
-  if (!m) return rawPath
-  return `${m[1] ?? ''}${m[3] ?? ''}${m[4] ?? ''}`
-}
-
-/**
- * Parse `git show --root --raw --numstat --format=` output.
- *
- * Raw lines (`:100644 100644 abc def R074<TAB>old<TAB>new`) carry status and
- * paths; numstat lines (`4<TAB>4<TAB>path`) carry the counts, in the same
- * order. The two blocks are collected separately and zipped by index.
- */
 export function parseGitCommitFilesText(text: string): GitCommitFile[] {
-  const raws: Array<{ status: string; path: string; previousPath?: string }> = []
-  const stats: Array<{ additions: number | null; deletions: number | null; rawPath: string }> = []
-
-  for (const line of text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')) {
-    if (line.startsWith(':')) {
-      const parts = line.split('\t')
-      const meta = (parts[0] ?? '').replace(/^:/, '').trim().split(/\s+/)
-      const statusToken = meta[meta.length - 1] ?? ''
-      const letter = (statusToken[0] ?? 'M').toUpperCase()
-      const paths = parts
-        .slice(1)
-        .map((p) => p.trim())
-        .filter(Boolean)
-      if ((letter === 'R' || letter === 'C') && paths.length >= 2) {
-        raws.push({ status: letter, path: paths[1]!, previousPath: paths[0]! })
-      } else if (paths.length >= 1) {
-        raws.push({ status: letter, path: paths[0]! })
-      }
-      continue
-    }
-    const m = line.match(/^(\d+|-)\t(\d+|-)\t(.*)$/)
-    if (m) {
-      stats.push({
-        additions: m[1] === '-' ? null : Number(m[1]),
-        deletions: m[2] === '-' ? null : Number(m[2]),
-        rawPath: m[3] ?? '',
-      })
-    }
+  if (!text) return []
+  const fields = text.split('\0')
+  if (fields.pop() !== '') throw new Error('Incomplete Git commit file list.')
+  let cursor = 0
+  const files: Omit<GitCommitFile, 'additions' | 'deletions'>[] = []
+  const readPath = () => {
+    const path = fields[cursor++]
+    if (!path) throw new Error('Missing path in Git commit file list.')
+    return path
   }
 
-  if (raws.length === 0) {
-    // Fallback when only numstat is present: the path may use rename shorthand.
-    return stats.map((s) => ({
-      status: 'M',
-      path: expandNumstatRenamePath(s.rawPath),
-      additions: s.additions,
-      deletions: s.deletions,
-    }))
+  for (let header = fields[cursor]; header?.startsWith(':'); header = fields[cursor]) {
+    cursor++
+    const status = header.match(/ ([A-Z])\d*$/)?.[1]
+    if (!status) throw new Error('Invalid status in Git commit file list.')
+    const path = readPath()
+    files.push(
+      status === 'R' || status === 'C'
+        ? { status, previousPath: path, path: readPath() }
+        : { status, path },
+    )
   }
 
-  return raws.map((raw, i) => {
-    const stat = stats[i]
+  const result = files.map((file) => {
+    const stat = fields[cursor++]?.match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/)
+    if (!stat) throw new Error('Missing numstat in Git commit file list.')
+    // For renames and copies, numstat uses an empty inline path and two extra fields.
+    const previousPath = stat[3] === '' ? readPath() : undefined
+    const path = previousPath === undefined ? stat[3] : readPath()
+    if (path !== file.path || previousPath !== file.previousPath) {
+      throw new Error('Mismatched paths in Git commit file list.')
+    }
     return {
-      ...raw,
-      additions: stat ? stat.additions : null,
-      deletions: stat ? stat.deletions : null,
+      ...file,
+      additions: stat[1] === '-' ? null : Number(stat[1]),
+      deletions: stat[2] === '-' ? null : Number(stat[2]),
     }
   })
+  if (cursor !== fields.length) throw new Error('Unexpected fields in Git commit file list.')
+  return result
 }

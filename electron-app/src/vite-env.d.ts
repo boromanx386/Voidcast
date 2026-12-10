@@ -335,7 +335,7 @@ interface VoidcastBridge {
   /** Fired when an MCP server connects, fails or is closed. */
   onMcpStatusChanged?: (callback: () => void) => () => void
   /** Fired (debounced) when files change under the watched coding project. */
-  onCodingFsChange: (callback: () => void) => () => void
+  onCodingFsChange: (callback: (gitHistoryChanged: boolean) => void) => () => void
 
   /** Live stdout/stderr chunks while a foreground coding command runs. */
   onCodingCommandOutput: (
@@ -453,6 +453,7 @@ interface VoidcastBridge {
       | 'log'
       | 'history'
       | 'commitFiles'
+      | 'commitDiff'
       | 'show'
       | 'stage'
       | 'unstage'
@@ -472,6 +473,7 @@ interface VoidcastBridge {
     logPath?: string
     showRef?: string
     showPath?: string
+    previousPath?: string
     stashMessage?: string
     stashRef?: string
     stashIncludeUntracked?: boolean

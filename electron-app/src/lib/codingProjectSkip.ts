@@ -68,10 +68,20 @@ function fileNameFromPath(filePath: string): string {
  * pure noise), so without this an outside `git commit` never refreshed the panel.
  */
 export function isCodingGitStatePath(filePath: string): boolean {
-  const parts = filePath.replace(/\\/g, '/').split('/').filter(Boolean)
-  if (parts[0]?.toLowerCase() !== '.git') return false
-  if (parts.length === 2) return parts[1] === 'HEAD' || parts[1] === 'index'
-  return parts[1] === 'refs'
+  return /^\.git[\\/]index$/i.test(filePath) || isCodingGitHistoryPath(filePath)
+}
+
+/** Only Git metadata changes can affect history, decorations or the checked-out ref. */
+export function isCodingGitHistoryPath(filePath: string): boolean {
+  const [git, entry] = filePath.replace(/\\/g, '/').split('/')
+  return (
+    git?.toLowerCase() === '.git' &&
+    (entry === undefined ||
+      entry === 'HEAD' ||
+      entry === 'refs' ||
+      entry === 'packed-refs' ||
+      entry === 'shallow')
+  )
 }
 
 /**

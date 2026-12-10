@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   filterCodingSearchMatches,
   isCodingGeneratedArtifactPath,
+  isCodingGitHistoryPath,
   isCodingGitStatePath,
   shouldSkipCodingProjectDir,
 } from '../src/lib/codingProjectSkip'
@@ -65,5 +66,16 @@ describe('isCodingGitStatePath', () => {
     expect(isCodingGitStatePath('.git/logs/HEAD')).toBe(false)
     expect(isCodingGitStatePath('src/.git/HEAD')).toBe(false)
     expect(isCodingGitStatePath('src/index.ts')).toBe(false)
+  })
+})
+
+describe('isCodingGitHistoryPath', () => {
+  it('refreshes for Git refs, including packed refs, and ignores edits and staging', () => {
+    for (const entry of ['.git', '.git/HEAD', '.git\\refs\\heads\\main', '.git/packed-refs']) {
+      expect(isCodingGitHistoryPath(entry)).toBe(true)
+    }
+    for (const entry of ['src/index.ts', '.git/index', '.git/objects/ab/cdef']) {
+      expect(isCodingGitHistoryPath(entry)).toBe(false)
+    }
   })
 })

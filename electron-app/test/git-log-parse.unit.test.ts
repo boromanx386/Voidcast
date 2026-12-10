@@ -122,15 +122,23 @@ describe('formatGitRelativeTime', () => {
 describe('parseGitCommitFilesText', () => {
   test('zips raw status/paths with numstat counts', () => {
     const text = [
-      ':100644 100644 aaa bbb M\tsrc/a.ts',
-      ':000000 100644 000 ccc A\tnew/b.ts',
-      ':100644 100755 ddd eee T\tbin/run.sh',
-      ':100644 100644 fff 111 R074\told/name.ts\tnew/name.ts',
+      ':100644 100644 aaa bbb M',
+      'src/a.ts',
+      ':000000 100644 000 ccc A',
+      'new/b.ts',
+      ':100644 100755 ddd eee T',
+      'bin/run.sh',
+      ':100644 100644 fff 111 R074',
+      'old/name.ts',
+      'new/name.ts',
       '3\t1\tsrc/a.ts',
       '12\t0\tnew/b.ts',
       '-\t-\tbin/run.sh',
-      '4\t4\tsite/{old.js => new.js}',
-    ].join('\n')
+      '4\t4\t',
+      'old/name.ts',
+      'new/name.ts',
+      '',
+    ].join('\0')
 
     expect(parseGitCommitFilesText(text)).toEqual([
       { status: 'M', path: 'src/a.ts', additions: 3, deletions: 1 },
@@ -146,10 +154,18 @@ describe('parseGitCommitFilesText', () => {
     ])
   })
 
-  test('numstat-only rename shorthand unfolds to the new path', () => {
-    expect(parseGitCommitFilesText('4\t4\tsite/assets/{old.js => new.js}')).toEqual([
-      { status: 'M', path: 'site/assets/new.js', additions: 4, deletions: 4 },
+  test('preserves whitespace, quotes and backslashes in literal paths', () => {
+    const path = ' leading\tand\r\n"quoted"\\name '
+    const text = [':100644 100644 aaa bbb M', path, `3\t1\t${path}`, ''].join('\0')
+    expect(parseGitCommitFilesText(text)).toEqual([
+      { status: 'M', path, additions: 3, deletions: 1 },
     ])
+  })
+
+  test('rejects incomplete or misaligned output', () => {
+    expect(() => parseGitCommitFilesText(':100644 100644 aaa bbb M\0file')).toThrow()
+    const text = [':100644 100644 aaa bbb M', 'file', '1\t1\tother', ''].join('\0')
+    expect(() => parseGitCommitFilesText(text)).toThrow()
   })
 
   test('empty output gives no files', () => {

@@ -73,9 +73,11 @@ import {
   CODING_RIPGREP_EXCLUDE_GLOBS,
   filterCodingSearchMatches,
   isCodingGeneratedArtifactPath,
+  isCodingGitHistoryPath,
   isCodingGitStatePath,
   shouldSkipCodingProjectDir,
 } from '../../src/lib/codingProjectSkip'
+import { buildGitCommitDetailArgs } from './gitHistory'
 import {
   extensionFromAudioMime,
   isPathInsideRoot,
@@ -427,11 +429,11 @@ function captureSpawnCommand(params: {
         error: `${timeoutLabel} timed out after ${Math.round(timeoutMs / 1000)}s.`,
       })
     }, timeoutMs)
-    child.stdout?.on('data', (chunk) => {
-      stdout += String(chunk)
+    child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk
     })
-    child.stderr?.on('data', (chunk) => {
-      stderr += String(chunk)
+    child.stderr?.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk
     })
     child.on('error', (err) => {
       if (settled) return
@@ -1885,9 +1887,11 @@ ipcMain.on('voidcast:secrets-set-sync', (evt, secrets: Record<string, string>) =
 let codingProjectWatcher: FSWatcher | null = null
 let codingWatchProjectRoot = ''
 let codingFsChangeTimer: ReturnType<typeof setTimeout> | null = null
+let codingGitHistoryChanged = false
 const CODING_FS_CHANGE_DEBOUNCE_MS = 350
 
 function stopCodingProjectWatch(): void {
+  codingGitHistoryChanged = false
   if (codingFsChangeTimer) {
     clearTimeout(codingFsChangeTimer)
     codingFsChangeTimer = null
@@ -1903,16 +1907,18 @@ function stopCodingProjectWatch(): void {
   codingWatchProjectRoot = ''
 }
 
-function emitCodingFsChange(): void {
+function emitCodingFsChange(gitHistoryChanged: boolean): void {
   if (!win || win.isDestroyed()) return
-  win.webContents.send('voidcast:coding-fs-change')
+  win.webContents.send('voidcast:coding-fs-change', gitHistoryChanged)
 }
 
-function scheduleCodingFsChange(): void {
+function scheduleCodingFsChange(gitHistoryChanged: boolean): void {
+  codingGitHistoryChanged ||= gitHistoryChanged
   if (codingFsChangeTimer) clearTimeout(codingFsChangeTimer)
   codingFsChangeTimer = setTimeout(() => {
     codingFsChangeTimer = null
-    emitCodingFsChange()
+    emitCodingFsChange(codingGitHistoryChanged)
+    codingGitHistoryChanged = false
   }, CODING_FS_CHANGE_DEBOUNCE_MS)
 }
 
@@ -1935,9 +1941,14 @@ function startCodingProjectWatch(projectPath: string): { ok: true } | { ok: fals
   }
   stopCodingProjectWatch()
   try {
-    codingProjectWatcher = watch(root, { recursive: true }, (_eventType, filename) => {
-      if (shouldIgnoreCodingWatchPath(filename?.toString())) return
-      scheduleCodingFsChange()
+    codingProjectWatcher = watch(root, { recursive: true }, (eventType, filename) => {
+      const relativePath = filename?.toString()
+      if (shouldIgnoreCodingWatchPath(relativePath)) return
+      const gitHistoryChanged =
+        relativePath != null &&
+        isCodingGitHistoryPath(relativePath) &&
+        (relativePath.toLowerCase() !== '.git' || eventType === 'rename')
+      scheduleCodingFsChange(gitHistoryChanged)
     })
     codingProjectWatcher.on('error', () => {
       // Broken watcher (deleted project root, etc.) — tear down; renderer may re-subscribe.
@@ -2352,6 +2363,7 @@ ipcMain.handle(
         | 'log'
         | 'history'
         | 'commitFiles'
+        | 'commitDiff'
         | 'show'
         | 'stage'
         | 'unstage'
@@ -2373,6 +2385,7 @@ ipcMain.handle(
       logPath?: string
       showRef?: string
       showPath?: string
+      previousPath?: string
       /** stash push message / stash pop ref (stash@{n}). */
       stashMessage?: string
       stashRef?: string
@@ -2391,6 +2404,7 @@ ipcMain.handle(
         | 'log'
         | 'history'
         | 'commitFiles'
+        | 'commitDiff'
         | 'show'
         | 'stage'
         | 'unstage'
@@ -2404,6 +2418,7 @@ ipcMain.handle(
         modeRaw === 'log' ||
         modeRaw === 'history' ||
         modeRaw === 'commitFiles' ||
+        modeRaw === 'commitDiff' ||
         modeRaw === 'show' ||
         modeRaw === 'stage' ||
         modeRaw === 'unstage' ||
@@ -2420,6 +2435,9 @@ ipcMain.handle(
       if (!inside.ok) return { ok: false as const, error: inside.error }
       if (inside.code !== 0 || inside.stdout.trim() !== 'true') {
         const hint = inside.stderr?.trim() || 'Not a git repository.'
+        if (mode === 'history' && /not a git repository/i.test(hint)) {
+          return { ok: true as const, text: '' }
+        }
         return {
           ok: false as const,
           error: /not a git repository/i.test(hint) ? 'Not a git repository.' : hint,
@@ -2718,23 +2736,26 @@ ipcMain.handle(
         return { ok: true as const, text: truncateGitOutput(r.stdout || '') }
       }
 
-      if (mode === 'commitFiles') {
-        const ref = String(payload?.showRef ?? '').trim()
-        if (!/^[0-9a-fA-F]{7,64}$/.test(ref)) {
+      if (mode === 'commitFiles' || mode === 'commitDiff') {
+        const ref = payload?.showRef
+        if (typeof ref !== 'string' || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(ref)) {
           return { ok: false as const, error: 'Invalid commit ref.' }
         }
-        const args = [
-          '-c',
-          'core.quotepath=false',
-          'show',
-          '--root',
-          '--no-color',
-          '--raw',
-          '--numstat',
-          '--format=',
-          ref,
-        ]
-        const r = await runGitCapture(root, args)
+        let paths: string[] | undefined
+        if (mode === 'commitDiff') {
+          const candidates = [payload?.showPath]
+          if (payload?.previousPath !== undefined) candidates.push(payload.previousPath)
+          paths = candidates.filter(
+            (candidate): candidate is string =>
+              typeof candidate === 'string' &&
+              !candidate.includes('\0') &&
+              candidate.split('/').every((part) => part && part !== '.' && part !== '..'),
+          )
+          if (paths.length !== candidates.length) {
+            return { ok: false as const, error: 'Invalid commit file path.' }
+          }
+        }
+        const r = await runGitCapture(root, buildGitCommitDetailArgs(ref, paths))
         if (!r.ok) return { ok: false as const, error: r.error }
         if (r.code !== 0) {
           return {
@@ -2742,7 +2763,13 @@ ipcMain.handle(
             error: r.stderr.trim() || `git show failed (exit ${r.code}).`,
           }
         }
-        return { ok: true as const, text: truncateGitOutput((r.stdout || '').trim()) }
+        if (mode === 'commitFiles' && r.stdout.length > MAX_GIT_OUTPUT_CHARS) {
+          return { ok: false as const, error: 'The commit file list is too large to display.' }
+        }
+        return {
+          ok: true as const,
+          text: mode === 'commitFiles' ? r.stdout : truncateGitOutput(r.stdout),
+        }
       }
 
       if (mode === 'show') {
