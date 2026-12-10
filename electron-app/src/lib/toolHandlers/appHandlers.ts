@@ -7,7 +7,7 @@ import {
   pickProjectMemoryFile,
 } from '@/lib/projectMemory'
 import { formatPlanProgressToolResult, planArtifactFromSubmitArgs } from '@/lib/planArtifact'
-import { sanitizeCandidate } from '@/lib/longMemoryExtract'
+import { sanitizeCandidate } from '@/lib/longMemorySanitize'
 import { upsertMemories } from '@/lib/longMemoryStorage'
 import { parseToolValueAsString } from '@/lib/toolHandlers/helpers'
 import type { ToolHandlerFn, ToolHandlerRegistry } from '@/lib/toolExecTypes'

@@ -10,7 +10,6 @@ import { ChatSidebar } from '@/components/chat/ChatSidebar'
 import { ChatSystemStatus } from '@/components/chat/ChatSystemStatus'
 import { ChatToolResultBanner } from '@/components/chat/ChatToolResultBanner'
 import { ContextWarningBanner } from '@/components/chat/ContextWarningBanner'
-import { MemoryPreviewModal } from '@/components/chat/MemoryPreviewModal'
 import type { VoidcastApp } from '@/hooks/useVoidcastApp'
 import { trustProjectFolder } from '@/lib/projectTrustActions'
 import {
@@ -152,7 +151,6 @@ export function ChatScreen({ app }: Props) {
             <ChatToolResultBanner app={app} />
             <ChatErrorBanner app={app} />
             <ContextWarningBanner app={app} />
-            <MemoryPreviewModal app={app} />
             <ChatComposer app={app} />
           </div>
           {showCoding && (

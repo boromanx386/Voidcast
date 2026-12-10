@@ -1,6 +1,6 @@
 # Chat Screen
 
-The chat screen (`electron-app/src/components/chat/ChatScreen.tsx`) is the main UI. It composes `ChatHeader`, `ChatSidebar`, the message list, `ChatToolResultBanner`, `ChatErrorBanner`, `ContextWarningBanner`, `MemoryPreviewModal`, `ChatComposer`, `ChatDragOverlay`, and optionally `CodingPanel` in a chat⇄panel split. All state comes from one `useVoidcastApp()` instance passed down as `app`.
+The chat screen (`electron-app/src/components/chat/ChatScreen.tsx`) is the main UI. It composes `ChatHeader`, `ChatSidebar`, the message list, `ChatToolResultBanner`, `ChatErrorBanner`, `ContextWarningBanner`, `ChatComposer`, `ChatDragOverlay`, and optionally `CodingPanel` in a chat⇄panel split. All state comes from one `useVoidcastApp()` instance passed down as `app`.
 
 ## Header (ChatHeader.tsx)
 
@@ -74,7 +74,6 @@ Product overview: [multi-chat-and-team.md](multi-chat-and-team.md).
   - **Team** — prefers **`run_coding_workers`** (≤2 parallel); requires coding SUB. No `enter_plan_mode`.
   - Ask and Plan hide mutating tools and the executor also refuses them (`PLAN_MODE_BLOCKED_TOOLS`), so a call from earlier Agent turns in the same chat still fails. `browser_take_screenshot` stays available there without `path`: captures go to `.voidcast/browser/shots/` and a project path is refused. Trusting a project folder only lets its `.mcp.json` servers start; in Ask and Plan those servers can be browsed (`mcp_list_tools`, `mcp_get_tool`) but not called.
 - **Think level** menu: per-chat override of `llmThinkLevel` (`off|low|medium|high|on`, plus `max` on a Custom Messages endpoint), stored on the session as `thinkLevel`. **Default** (shown as `think <level>*`) follows Options → Agent → `THINKING_LEVEL`; the override is applied to `turnSettings` at send time, so it reaches every provider. There are no system prompt presets — behaviour is switched by the mode menu, tone by `llmSystemPrompt`.
-- **Long-memory** extract button (`extractLongMemoryNow`, `longMemoryBusy`).
 - Placeholder from theme/mode (`getChatComposerPlaceholder`).
 
 ## Message Rendering (ChatMessageList.tsx, ChatMessage.tsx)
@@ -130,11 +129,10 @@ Composer cycles Agent → Ask → Plan → Team (`Shift+Tab` or mode chip).
 
 **Plan files**: when the chat has a project folder, every plan is also saved as markdown at `<project>/.voidcast/plans/YYYY-MM-DD-<title-slug>.md` (`withPlanFile` / `formatPlanMarkdown` in `planArtifact.ts`, written by `schedulePlanFileWrite` in `planFile.ts`). The folder gets its own `.gitignore` (`*`), so plans stay out of the project's `git status`. The file holds the summary, a checklist, the approaches, the research and the reply prose under **Notes**. The card shows its path and an **Open** button. The file is rewritten (debounced 400 ms) on card edits, Approve & Build, every `update_plan_progress`, and when the build finishes or stops, so its checklist tracks the card. It is a mirror: edits in the file are overwritten. Later turns see a compact copy of the plan (`formatPlanHistoryNote`), and the build prompt names the file. `.voidcast/` is already skipped by code exploration. Without a project folder there is no file, only the card.
 
-## Long-Term Memory (MemoryPreviewModal.tsx)
+## Long-Term Memory
 
-- Candidates `LongMemoryCandidate` (kind preference/project/fact/constraint/task, text, tags, importance, confidence) shown for confirmation; `confirmSaveLongMemory` saves, `longMemoryBusy` shows progress. `longMemoryDefaultEnabled` toggles auto-retrieval in new chats. Types in `electron-app/src/types/longMemory.ts`; logic in `useLongMemoryUi`.
-- The picker prompt lives in `buildLongMemoryExtractPrompt` (`electron-app/src/lib/longMemoryExtract.ts`). It saves only what the **user** said or confirmed (assistant turns and tool results are context, never a source), skips one-off and in-chat state, defines each kind, and asks for one self-contained sentence per item in the user's language, with English tags added because retrieval is keyword overlap. Up to 60 already-saved memories go along in `<existing_memories>` so the model does not propose them again; the chat goes in `<transcript>` as data. A chat over 24 000 characters keeps its **end**, where preferences usually settle.
-- Before the preview, `sanitizeCandidate` drops any item that holds a **secret-shaped value**: known key prefixes (`sk-…`, `ghp_…`, `AKIA…`, JWTs, private-key headers), `Bearer <token>`, a credential word followed by a value (`password: …`, `api_key=…`), or a 32+ character letter-and-digit string. The words alone ("tokenizer", "password manager") do not trigger it.
+- Memories are written only by the agent's `save_memory` tool (see [General options](options/general.md#long-term-memory)) and edited or deleted by you in Options → General. `longMemoryDefaultEnabled` toggles retrieval in new chats. Types in `electron-app/src/types/longMemory.ts`; the list state lives in `useLongMemoryUi`.
+- `sanitizeCandidate` (`electron-app/src/lib/longMemorySanitize.ts`) refuses any memory that holds a **secret-shaped value**: known key prefixes (`sk-…`, `ghp_…`, `AKIA…`, JWTs, private-key headers), `Bearer <token>`, a credential word followed by a value (`password: …`, `api_key=…`), or a 32+ character letter-and-digit string. The words alone ("tokenizer", "password manager") do not trigger it.
 
 ## Context / Compression
 

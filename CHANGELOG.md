@@ -10,8 +10,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **Project rules go into `AGENTS.md`, not global memory**: `save_memory` used to store everything in long-term memory, so a rule meant for one repository ("commit without asking") was sent to every chat, and a later change of mind left two contradicting memories. The tool now takes a required `scope`. `user` saves to long-term memory as before. `project` adds the rule as a bullet under `## User preferences` in the open project's `AGENTS.md` (or `CLAUDE.md`), where it is versioned and shows up in the diff. A call without `scope` is refused instead of falling back to global memory. The "Extract from chat" prompt no longer gives "never push without asking" as an example memory and now skips rules that only apply to one repository.
+- **Project rules go into `AGENTS.md`, not global memory**: `save_memory` used to store everything in long-term memory, so a rule meant for one repository ("commit without asking") was sent to every chat, and a later change of mind left two contradicting memories. The tool now takes a required `scope`. `user` saves to long-term memory as before. `project` adds the rule as a bullet under `## User preferences` in the open project's `AGENTS.md` (or `CLAUDE.md`), where it is versioned and shows up in the diff. A call without `scope` is refused instead of falling back to global memory.
 - **Later turns see what earlier turns read**: the agent used to start every turn with only a short record of the tools it had used before, so after "continue" it read the same files and ran the same searches again. Earlier turns now go back to the model as they were sent, tool calls, results and the reasoning between rounds included, which also keeps the provider's prompt cache warm from one turn to the next. While the request fits in half the context window every turn goes back whole; past that the oldest turns fall back to the tool record first. A stopped or failed turn now keeps its tool rounds and its tool record too, so "continue" picks up where it stopped. An image the model looked at with `image_recall` goes back as its description and the model's notes on it, even when the turn ended right after the model saw it.
+
+### Removed
+
+- **Long-memory picker in the composer**: the brain button that asked the model to pick memories from the whole chat, and its preview dialog, are gone. The agent saves memories itself with `save_memory` when you ask it to or state a lasting preference, and you still edit and delete them in Options → General.
 
 ### Fixed
 

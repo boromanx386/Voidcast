@@ -47,7 +47,7 @@ Each tab maps to a panel component under `src/components/options/`:
 src/components/
 ├── chat/       Chat screen — ChatScreen, ChatComposer, ChatHeader,
 │               ChatSidebar, ModelSwitcher, SubAgentPanel,
-│               MemoryPreviewModal, ContextWarningBanner,
+│               ContextWarningBanner,
 │               ChatToolResultBanner, ChatSystemStatus, ChatDragOverlay
 ├── coding/     Coding panel — FileTree, FilePreview, FilePreviewEdit, TerminalView
 ├── BrowserPane.tsx  Coding panel WEB mode — chrome for the native browser view

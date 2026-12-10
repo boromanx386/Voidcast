@@ -293,16 +293,7 @@ export function useVoidcastApp() {
     setError: agent.setError,
   })
 
-  const longMemory = useLongMemoryUi({
-    settings,
-    messages: agent.messages,
-    busy: agent.busy,
-    activeSessionId: sessions.activeSessionId,
-    activeModelId: sessions.activeModelId,
-    setError: agent.setError,
-    screen,
-    optionsTab,
-  })
+  const longMemory = useLongMemoryUi({ screen, optionsTab })
   refreshLongMemoriesRef.current = longMemory.refreshLongMemories
 
   const loadOllamaModels = useCallback(async () => {

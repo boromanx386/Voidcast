@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import {
-  buildLongMemoryExtractPrompt,
-  extractJsonArray,
-  sanitizeCandidate,
-} from '../src/lib/longMemoryExtract'
+import { sanitizeCandidate } from '../src/lib/longMemorySanitize'
 import {
   formatLongMemoryContext,
   mergeMemoryCandidates,
@@ -13,15 +9,7 @@ import {
 import { handleSaveMemory } from '../src/lib/toolHandlers/appHandlers'
 import { LONG_MEMORY_TEXT_MAX_CHARS, type LongMemoryItem } from '../src/types/longMemory'
 
-describe('long memory extraction parsing', () => {
-  test('extractJsonArray parses fenced json payload', () => {
-    const raw =
-      '```json\n[{"kind":"project","text":"User builds an Electron app","importance":0.8,"confidence":0.9}]\n```'
-    const out = extractJsonArray(raw)
-    expect(Array.isArray(out)).toBe(true)
-    expect(out).toHaveLength(1)
-  })
-
+describe('long memory candidate filter', () => {
   test('sanitizeCandidate filters secrets and low confidence', () => {
     const secret = sanitizeCandidate({
       kind: 'fact',
@@ -70,42 +58,6 @@ describe('long memory extraction parsing', () => {
     'User ships voidcast-tools-server-linux-x64 in the AppImage.',
   ])('keeps an ordinary memory that mentions a credential word: %s', (text) => {
     expect(sanitizeCandidate({ kind: 'fact', text, confidence: 0.9 })).not.toBeNull()
-  })
-})
-
-describe('long memory extraction prompt', () => {
-  test('existing memories and the transcript are passed in their own tags', () => {
-    const { system, user } = buildLongMemoryExtractPrompt(
-      [
-        { role: 'user', content: 'odgovaraj na srpskom' },
-        { role: 'assistant', content: 'Važi.' },
-      ],
-      ['User prefers concise answers.', '  '],
-    )
-    expect(system).toContain('ASSISTANT turns are context')
-    expect(system).toContain('Return []')
-    expect(user).toContain(
-      '<existing_memories>\n- User prefers concise answers.\n</existing_memories>',
-    )
-    expect(user).toContain(
-      '<transcript>\nUSER: odgovaraj na srpskom\n\nASSISTANT: Važi.\n</transcript>',
-    )
-  })
-
-  test('no existing memories is stated, not left blank', () => {
-    const { user } = buildLongMemoryExtractPrompt([{ role: 'user', content: 'hi there' }])
-    expect(user).toContain('<existing_memories>\n(none)\n</existing_memories>')
-  })
-
-  test('a long transcript keeps its end, not its start', () => {
-    const turns = [
-      { role: 'user' as const, content: `OLDEST ${'x'.repeat(30000)}` },
-      { role: 'user' as const, content: 'NEWEST always answer in Serbian' },
-    ]
-    const { user } = buildLongMemoryExtractPrompt(turns)
-    expect(user).toContain('[earlier turns omitted]')
-    expect(user).toContain('NEWEST always answer in Serbian')
-    expect(user).not.toContain('OLDEST')
   })
 })
 

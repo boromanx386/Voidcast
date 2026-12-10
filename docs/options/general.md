@@ -56,7 +56,6 @@ Meant for simple, lasting facts about you that every chat should know: what to c
   - `project` — a rule for working in the open project (git workflow, commit/push habits, commands, code style). It is added as a bullet under `## User preferences` in that project's `AGENTS.md` (`CLAUDE.md` when only that exists; `AGENTS.md` is created when neither does), so it shows up in the project's git diff and never reaches other chats. Refused when the chat has no project folder. A rule already in the file is not added twice.
 
   Secret-looking values are refused in both scopes, a text over 400 characters is refused (not cut) so the agent shortens it, and a memory text that is already stored is refreshed instead of saved twice.
-- **Extract from chat** — the extractor skips rules for one repository too; those belong in its `AGENTS.md`.
 - **What goes in the prompt** — memory is meant as a short profile of you (name, language, how you like to work), so every memory goes into every turn; nothing is filtered by matching words. Preferences and constraints come first, then the rest by importance and recency. The block is capped at 4000 characters; if memories do not fit, the prompt says how many were left out. Memories below 0.35 confidence are skipped.
 
 ## PDF Output Directory

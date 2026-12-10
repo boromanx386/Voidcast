@@ -3,7 +3,6 @@ import { CHAT_IMAGE_ACCEPT, imageDataUrl } from '@/lib/imageAttachment'
 import { chatFileAcceptList } from '@/lib/fileAttachment'
 import { resolveHintMode } from '@/lib/promptHint'
 import { getChatComposerPlaceholder } from '@/components/chat/chatEmptyState'
-import { BrainIcon } from '@/components/icons/BrainIcon'
 import type { VoidcastApp } from '@/hooks/useVoidcastApp'
 import type { LlmThinkLevel } from '@/lib/settings'
 import { supportsMaxThinkLevel } from '@/lib/llmProviders'
@@ -39,9 +38,7 @@ type Props = {
     | 'setThinkLevelForActiveChat'
     | 'activeAgentMode'
     | 'setAgentModeForActiveChat'
-    | 'longMemoryBusy'
     | 'messages'
-    | 'extractLongMemoryNow'
     | 'requestHint'
   >
 }
@@ -74,9 +71,7 @@ export function ChatComposer({ app }: Props) {
     setThinkLevelForActiveChat,
     activeAgentMode,
     setAgentModeForActiveChat,
-    longMemoryBusy,
     messages,
-    extractLongMemoryNow,
     requestHint,
   } = app
 
@@ -639,24 +634,6 @@ export function ChatComposer({ app }: Props) {
                 </div>
               ) : null}
             </div>
-
-            <button
-              type="button"
-              disabled={busy || compressing || longMemoryBusy || messages.length === 0}
-              onClick={() => void extractLongMemoryNow()}
-              className="ml-1.5 inline-flex cursor-pointer items-center text-neon-cyan/80 transition-colors hover:text-neon-cyan disabled:cursor-not-allowed disabled:opacity-40"
-              title="Pick long-term memories from this chat"
-              aria-label={longMemoryBusy ? 'Extracting long-term memories…' : 'Long memory picker'}
-            >
-              {longMemoryBusy ? (
-                <span
-                  className="inline-block h-2 w-2 animate-spin rounded-full border-2 border-void-dim border-t-neon-cyan"
-                  aria-hidden
-                />
-              ) : (
-                <BrainIcon className="h-3 w-3" />
-              )}
-            </button>
 
             {/* Right cluster: `.composer-send-btn` carries `ml-auto`, so several of them as
                 direct toolbar children each eat a share of the free space and float in the
