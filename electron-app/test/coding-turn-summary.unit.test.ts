@@ -186,8 +186,9 @@ describe('memo hygiene', () => {
   it('stores a multi-line command as one clipped line', () => {
     const script = `python - <<'EOF'\n${'print(1)\n'.repeat(40)}EOF`
     const [entry] = pushRecentCommand([], { command: script, ok: true, snippet: '' })
+    expect(entry?.command).toMatch(/^python - <<'EOF'/)
     expect(entry?.command).not.toContain('\n')
-    expect(entry?.command.length ?? 0).toBeLessThanOrEqual(100)
+    expect(entry?.command.length).toBeLessThanOrEqual(100)
   })
 
   it('does not repeat commands the last turn summary already lists', () => {
