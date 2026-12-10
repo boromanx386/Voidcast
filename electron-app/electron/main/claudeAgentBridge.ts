@@ -23,7 +23,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 type Json = Record<string, unknown>
@@ -40,12 +40,16 @@ type Sdk = {
   }
   createSdkMcpServer: (o: any) => any
   tool: (name: string, desc: string, shape: any, handler: (args: any) => Promise<any>) => any
+  getSessionInfo?: (sessionId: string, options?: any) => Promise<{ sessionId?: string } | undefined>
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 const MCP_NAME = 'voidcast'
 const MCP_PREFIX = `mcp__${MCP_NAME}__`
-const IDLE_MS = 5 * 60_000
+// The SDK writes 1-hour cache entries; evicting after 5 idle minutes threw them away and a
+// cold start then paid full cache creation for the whole prefix again. 55 min keeps the live
+// session inside that window of Anthropic's cache.
+const IDLE_MS = 55 * 60_000
 const MAX_SESSIONS = 6
 // Claude may emit several tool calls in one response; collect the ones the SDK starts together.
 const TOOL_BATCH_MS = 60
@@ -161,12 +165,16 @@ type Usage = {
 
 type Session = {
   key: string
+  /** UUID we pass to the SDK so the transcript on disk has a name we can resume later. */
+  sdkSessionId: string
   model: string
   /** output_config.effort the process started with; the SDK cannot change it later. */
   effort: string | undefined
   toolsSig: string
   /** messages.length of the last request this session answered. */
   seenLen: number
+  /** True when this process resumed an on-disk transcript instead of starting fresh. */
+  resumed: boolean
   input: InputQueue<unknown>
   q: ReturnType<Sdk['query']>
   /** Calls already sent to Voidcast, waiting for tool_result. */
@@ -186,6 +194,94 @@ type Session = {
 }
 
 const sessions = new Map<string, Session>()
+
+/**
+ * Where an SDK session for a chat lives on disk, so a dead live process can resume its
+ * transcript (same native prefix, warm cache) instead of paying a full checkpoint creation.
+ * Keyed by the same chat key as the live sessions and persisted under the SDK root, so it
+ * survives an app restart. Best effort only: any read/write failure just loses the resume.
+ */
+type PersistedSession = {
+  sdkSessionId: string
+  model: string
+  effort: string | undefined
+  toolsSig: string
+  seenLen: number
+}
+
+function persistedSessionsPath(): string {
+  return path.join(sdkRoot(), 'bridge-sessions.json')
+}
+
+function loadPersistedSessions(): Map<string, PersistedSession> {
+  const out = new Map<string, PersistedSession>()
+  try {
+    const raw = JSON.parse(readFileSync(persistedSessionsPath(), 'utf8')) as Record<
+      string,
+      PersistedSession | undefined
+    >
+    for (const [k, v] of Object.entries(raw)) {
+      if (v && typeof v.sdkSessionId === 'string' && v.sdkSessionId) out.set(k, v)
+    }
+  } catch {
+    // No store yet, or unreadable: resume simply has nothing to continue.
+  }
+  return out
+}
+
+function savePersistedSessions(store: Map<string, PersistedSession>): void {
+  try {
+    mkdirSync(sdkRoot(), { recursive: true })
+    writeFileSync(persistedSessionsPath(), JSON.stringify(Object.fromEntries(store)), 'utf8')
+  } catch {
+    // Resume is an optimisation; the checkpoint fallback covers a failed store write.
+  }
+}
+
+/**
+ * The on-disk session a new process may resume for this chat, or undefined when the
+ * checkpoint fallback has to carry the history. Resume is only sound when the transcript
+ * holds exactly what the last request saw (seenLen <= messages.length, so an edit, a
+ * compression or a fresh chat cannot graft a new question onto the old transcript), and
+ * when model, effort and tools still match: the SDK fixes all three per process, and a
+ * resumed process keeps the tools it was started with, not the ones in this request.
+ */
+async function resumableFor(
+  sdk: Sdk,
+  key: string,
+  opts: { model: string; effort: string | undefined; toolsSig: string; messagesLen: number },
+): Promise<PersistedSession | undefined> {
+  const saved = loadPersistedSessions().get(key)
+  if (!saved) return undefined
+  if (
+    saved.model !== opts.model ||
+    saved.effort !== opts.effort ||
+    saved.toolsSig !== opts.toolsSig
+  )
+    return undefined
+  if (!(saved.seenLen <= opts.messagesLen)) return undefined
+  let onDisk = false
+  try {
+    if (typeof sdk.getSessionInfo === 'function') {
+      onDisk = !!(await sdk.getSessionInfo(saved.sdkSessionId, { dir: resumeDir() }))
+    } else {
+      onDisk = existsSync(resumeTranscriptPath(saved.sdkSessionId))
+    }
+  } catch {
+    onDisk = false
+  }
+  return onDisk ? saved : undefined
+}
+
+/** Claude Code names the project folder after its cwd, with separators turned into dashes. */
+function resumeDir(): string {
+  return path.join(sdkRoot(), 'work')
+}
+
+function resumeTranscriptPath(sessionId: string): string {
+  const safeDir = resumeDir().replace(/[^a-zA-Z0-9]/g, '-')
+  return path.join(os.homedir(), '.claude', 'projects', safeDir, `${sessionId}.jsonl`)
+}
 
 function sha(v: unknown): string {
   return createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 24)
@@ -433,18 +529,29 @@ function effortOf(body: Json): string | undefined {
   return typeof e === 'string' ? e : undefined
 }
 
-async function startSession(key: string, body: Json, messages: Msg[]): Promise<Session> {
+async function startSession(
+  key: string,
+  body: Json,
+  messages: Msg[],
+  resume?: PersistedSession,
+): Promise<Session> {
   const { sdk, z } = await loadSdk()
   const tools = (Array.isArray(body.tools) ? body.tools : []) as ToolDef[]
   const model = String(body.model || 'sonnet').replace(/^anthropic\//, '')
   const effort = effortOf(body)
+  const toolsSig = sha(tools)
+  // A resumed process continues the same on-disk transcript; a fresh one gets a UUID we
+  // chose, so the next restart knows which file to resume.
+  const sdkSessionId = resume?.sdkSessionId ?? randomUUID()
 
   const s = {
     key,
+    sdkSessionId,
     model,
     effort,
-    toolsSig: sha(tools),
+    toolsSig,
     seenLen: messages.length,
+    resumed: !!resume,
     input: new InputQueue<unknown>(),
     held: [],
     fresh: [],
@@ -530,6 +637,9 @@ async function startSession(key: string, body: Json, messages: Msg[]): Promise<S
       // ~4.5k tokens describing tools Claude does not have here.
       systemPrompt: sys || note,
       includePartialMessages: true,
+      // Name the transcript we write, or continue the named one: the next cold start then
+      // resumes it instead of re-creating the whole prefix as a checkpoint.
+      ...(resume ? { resume: resume.sdkSessionId } : { sessionId: sdkSessionId }),
       ...(effort
         ? { effort, thinking: { type: 'adaptive', display: 'summarized' } }
         : { thinking: { type: 'disabled' } }),
@@ -542,7 +652,11 @@ async function startSession(key: string, body: Json, messages: Msg[]): Promise<S
   const midToolLoop = blocksOf(last.content).some((b) => b.type === 'tool_result')
   const cont: Block = { type: 'text', text: 'Continue.' }
   let first: Block[]
-  if (messages.length === 1) first = lastUser.length ? lastUser : [cont]
+  if (resume) {
+    // The transcript already holds every earlier round; only the new question is sent, so
+    // the prefix stays identical to the last request and can hit the prompt cache.
+    first = lastUser.length ? lastUser : [cont]
+  } else if (messages.length === 1) first = lastUser.length ? lastUser : [cont]
   // A restart mid tool loop: the checkpoint carries the tool results too.
   else if (midToolLoop) first = [{ type: 'text', text: checkpointText(messages) }, cont]
   else {
@@ -552,6 +666,17 @@ async function startSession(key: string, body: Json, messages: Msg[]): Promise<S
   s.input.push(userMessage(first))
 
   sessions.set(key, s)
+  // Record where this transcript lives before it produces anything, so even a crash
+  // mid-turn can resume what was written instead of re-checkpointing the whole history.
+  const store = loadPersistedSessions()
+  store.set(key, {
+    sdkSessionId,
+    model,
+    effort,
+    toolsSig,
+    seenLen: messages.length,
+  })
+  savePersistedSessions(store)
   void pump(s)
   return s
 }
@@ -567,6 +692,15 @@ function evictIdle() {
       .sort((a, b) => a.lastUsed - b.lastUsed)
     for (const s of oldest.slice(0, sessions.size - MAX_SESSIONS)) closeSession(s)
   }
+}
+
+/** Keep the on-disk seenLen in step with what the live session has answered. */
+function rememberSeenLen(s: Session): void {
+  const store = loadPersistedSessions()
+  const saved = store.get(s.key)
+  if (!saved || saved.sdkSessionId !== s.sdkSessionId || saved.seenLen === s.seenLen) return
+  store.set(s.key, { ...saved, seenLen: s.seenLen })
+  savePersistedSessions(store)
 }
 
 function attach(s: Session, res: http.ServerResponse) {
@@ -627,6 +761,7 @@ async function handleMessages(body: Json, res: http.ServerResponse) {
       attach(s, res)
       s.busy = true
       s.seenLen = messages.length
+      rememberSeenLen(s)
       const extras = lastBlocks.filter((b) => b.type === 'text' || b.type === 'image')
       results.forEach((r, i) => {
         const idx = s!.held.findIndex((c) => c.id === r.tool_use_id)
@@ -654,12 +789,15 @@ async function handleMessages(body: Json, res: http.ServerResponse) {
     attach(s, res)
     s.busy = true
     s.seenLen = messages.length
+    rememberSeenLen(s)
     const blocks = userBlocks(last.content)
     s.input.push(userMessage(blocks.length ? blocks : [{ type: 'text', text: 'Continue.' }]))
     return
   }
 
   // A restart replays the chat as a checkpoint and loses the SDK's cache: say why it happened.
+  // Mid tool loop there is nothing to resume: the held calls lived only in the dead process,
+  // so the checkpoint (which carries the tool results) is the only way back in.
   const why = !s
     ? sessions.size
       ? 'no session for this chat'
@@ -670,7 +808,20 @@ async function handleMessages(body: Json, res: http.ServerResponse) {
   // eslint-disable-next-line no-console -- dev-only bridge, see why a chat lost its session
   console.log(`Voidcast: Claude Agent new session (${why})`)
   if (s) closeSession(s)
-  const fresh = await startSession(key, body, messages)
+  const { sdk } = await loadSdk()
+  const resume = results.length
+    ? undefined
+    : await resumableFor(sdk, key, {
+        model,
+        effort: effortOf(body),
+        toolsSig,
+        messagesLen: messages.length,
+      })
+  if (resume) {
+    // eslint-disable-next-line no-console -- dev-only bridge: tells a cold start from a checkpoint
+    console.log('Voidcast: Claude Agent session resumed from disk')
+  }
+  const fresh = await startSession(key, body, messages, resume)
   attach(fresh, res)
 }
 
