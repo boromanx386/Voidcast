@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { buildAgentTurnContext } from '@/lib/buildAgentTurnContext'
 import { uid } from '@/lib/chatUid'
+import { invokeReadCodingFile } from '@/lib/codingTools'
 import type { PendingChatImage } from '@/lib/chatImageCatalog'
 import { applyAgentToolResult, type AgentToolResultPayload } from '@/lib/applyAgentToolResult'
 import { compressConversationContext } from '@/lib/contextCompress'
@@ -22,10 +23,13 @@ import {
 import { resolveContextLimit } from '@/lib/contextLimit'
 import type { CodingContextMemo, CodingFileCache } from '@/lib/codingContextMemo'
 import {
+  applyTurnSummary,
   buildCodingTurnSummary,
   buildPlanHandoffContextHint,
   buildPlanHandoffUiDraftContent,
+  dropMemoPaths,
   emptyCodingContextMemo,
+  findGoneMemoPaths,
   emptyCodingFileCache,
   emptyCodingTurnLog,
   recordCodingToolInTurnLog,
@@ -1550,10 +1554,18 @@ export function useChatAgent(deps: UseChatAgentDeps) {
             assistantReply: replyText,
           })
           if (summary) {
-            applyCodingMemo((prev) => ({
-              ...prev,
-              lastTurnSummary: summary,
-            }))
+            applyCodingMemo((prev) => applyTurnSummary(prev, summary))
+          }
+          // A file deleted this turn (git rm, rm) otherwise keeps its digest in every
+          // later prompt, inviting reads and edits of a path that is gone.
+          const projectPath = (turnCodingProjectPath || '').trim()
+          if (projectPath) {
+            void findGoneMemoPaths(turnMemoRef.current, async (p) => {
+              const res = await invokeReadCodingFile(projectPath, p, { startLine: 1, endLine: 1 })
+              return res.ok || !/ENOENT/i.test(res.text)
+            }).then((gone) => {
+              if (gone.size > 0) applyCodingMemo((prev) => dropMemoPaths(prev, gone))
+            })
           }
         }
 
@@ -1661,10 +1673,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
             assistantReply: replyText,
           })
           if (summary) {
-            applyCodingMemo((prev) => ({
-              ...prev,
-              lastTurnSummary: summary,
-            }))
+            applyCodingMemo((prev) => applyTurnSummary(prev, summary))
           }
           handoffContext = buildPlanHandoffContextHint(turnMemoRef.current, {
             turnSummary: summary || turnMemoRef.current.lastTurnSummary,

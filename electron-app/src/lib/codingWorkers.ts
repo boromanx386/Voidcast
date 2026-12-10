@@ -354,23 +354,16 @@ function emitBatchEvent(
 }
 
 /**
- * Per-worker digest as the main agent sees it: model prose capped plus any
- * verdict lines. Raw `check_types` output is not included.
+ * Per-worker digest as the main agent sees it: the model prose, capped. The batch
+ * typecheck verdict goes once into the report header, not into each digest.
  */
 export function formatWorkerDigest(opts: {
   workerLabel: string
   /** Prose summary (final model message or synthesized fallback). */
   body: string
-  verification: WorkerTypeCheckResult
 }): string {
-  const verdicts = [
-    ...opts.verification.verified,
-    ...opts.verification.failures,
-    ...(opts.verification.skipped ?? []),
-  ]
-  const prose = clipWorkerText(opts.body, CODING_WORKER_DIGEST_MAX_CHARS)
-  const verificationLine = verdicts.length > 0 ? `\nVerification: ${verdicts.join('; ')}` : ''
-  return `${opts.workerLabel}:\n${prose}${verificationLine}`
+  return `${opts.workerLabel}:
+${clipWorkerText(opts.body, CODING_WORKER_DIGEST_MAX_CHARS)}`
 }
 
 /**
@@ -418,8 +411,6 @@ export type WorkerStructuredReport = {
   scope?: string
   metrics?: SubAgentWorkerMetrics
   changed: string[]
-  verified: string[]
-  failed: string[]
   blockers: string[]
 }
 
@@ -890,7 +881,7 @@ async function runOneCodingWorker(opts: WorkerRunOpts): Promise<WorkerRunResult>
     SUB_AGENT_DEFAULT_OUTPUT_TOKENS,
   )
 
-  const finishWith = (body: string, verification: WorkerTypeCheckResult): WorkerRunResult => {
+  const finishWith = (body: string): WorkerRunResult => {
     const wroteNothing = mutatedPaths.length === 0
     let stopReason = 'Ended without a structured final summary'
     if (readBudget === 0) {
@@ -905,7 +896,6 @@ async function runOneCodingWorker(opts: WorkerRunOpts): Promise<WorkerRunResult>
     const digest = formatWorkerDigest({
       workerLabel: opts.workerLabel,
       body: digestBody,
-      verification,
     })
     const metrics: SubAgentWorkerMetrics = {
       durationMs: Date.now() - startedAt,
@@ -923,8 +913,6 @@ async function runOneCodingWorker(opts: WorkerRunOpts): Promise<WorkerRunResult>
       ...(pathPrefix ? { scope: pathPrefix } : {}),
       metrics,
       changed: [...new Set(mutatedPaths)],
-      verified: verification.verified,
-      failed: verification.failures,
       blockers: [...notes]
         .slice(0, 8)
         .map((note) => clipWorkerText(note, CODING_WORKER_BLOCKER_MAX_CHARS)),
@@ -940,7 +928,7 @@ async function runOneCodingWorker(opts: WorkerRunOpts): Promise<WorkerRunResult>
     opts.ui?.onCodingEvent?.({
       workerId: opts.workerId,
       text: `${opts.workerLabel} done${doneLine ? ` — ${doneLine.slice(0, 120)}` : ''}`,
-      level: verification.failures.length > 0 ? 'warn' : 'ok',
+      level: 'ok',
       status: 'done',
       metrics,
     })
@@ -1176,7 +1164,7 @@ async function runOneCodingWorker(opts: WorkerRunOpts): Promise<WorkerRunResult>
     })
     // No typecheck here: a sibling may still be mid-edit, so a per-worker check can
     // report its half-done errors. runCodingWorkers checks once after all settle.
-    return finishWith(result.content, { verified: [], failures: [] })
+    return finishWith(result.content)
   } finally {
     releaseWorkerFileLocks(opts.fileLocks, opts.workerId)
   }
@@ -1293,8 +1281,6 @@ export async function runCodingWorkers(opts: RunCodingWorkersOpts): Promise<stri
             goal: task.goal.slice(0, 400),
             ...(task.pathPrefix ? { scope: task.pathPrefix } : {}),
             changed: [...new Set(mutationSink.map((m) => m.path))],
-            verified: [],
-            failed: [],
             blockers: [`Error: ${msg}`],
           },
         }

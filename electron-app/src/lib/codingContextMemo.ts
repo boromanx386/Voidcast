@@ -711,12 +711,12 @@ function dedupeNonEmpty(values: string[]): string[] {
 function normalizeCommandEntry(raw: unknown): CodingCommandMemo | null {
   if (!raw || typeof raw !== 'object') {
     if (typeof raw === 'string' && raw.trim()) {
-      return { command: raw.trim(), ok: true, snippet: '' }
+      return { command: oneLineCommand(raw), ok: true, snippet: '' }
     }
     return null
   }
   const o = raw as Partial<CodingCommandMemo>
-  const command = typeof o.command === 'string' ? o.command.trim() : ''
+  const command = typeof o.command === 'string' ? oneLineCommand(o.command) : ''
   if (!command) return null
   return {
     command,
@@ -795,7 +795,8 @@ export function pushRecentCommand(
   next: CodingCommandMemo,
   limit = 6,
 ): CodingCommandMemo[] {
-  const command = next.command.trim()
+  // One line: a heredoc script stored whole was re-sent with every later prompt.
+  const command = oneLineCommand(next.command)
   if (!command) return values
   const entry: CodingCommandMemo = {
     command,
@@ -804,6 +805,10 @@ export function pushRecentCommand(
   }
   const without = values.filter((v) => v.command !== command)
   return [entry, ...without].slice(0, limit)
+}
+
+function oneLineCommand(command: string): string {
+  return clipText(command.trim().replace(/\s+/g, ' '), COMMAND_DETAIL_CMD_MAX)
 }
 
 export function commandResultSnippet(result: string): string {
@@ -868,15 +873,69 @@ export function isCodingToolFailure(toolName: string, result: string): boolean {
   return false
 }
 
+/**
+ * Store a finished turn's summary. Its "Unresolved failures" replace recentFailures:
+ * failures from earlier turns were fixed since or are stale, and kept steering the
+ * model away from things that work.
+ */
+export function applyTurnSummary(memo: CodingContextMemo, summary: string): CodingContextMemo {
+  return { ...memo, lastTurnSummary: summary, recentFailures: [] }
+}
+
+/** Path part of a recentFiles entry such as "src/a.ts (edited lines 3-9)". */
+export function memoEntryPath(entry: string): string {
+  return entry.replace(/\s+\([^)]*\)$/, '').trim()
+}
+
+/** Every distinct path the memo carries a digest or a recent-file entry for. */
+export function memoTrackedPaths(memo: CodingContextMemo): string[] {
+  const paths = [
+    ...(memo.recentFileDigests ?? []).map((d) => d.path),
+    ...memo.recentFiles.map(memoEntryPath),
+  ]
+  return dedupeNonEmpty(paths)
+}
+
+/** Drop digests and recent-file entries for paths that no longer exist on disk. */
+export function dropMemoPaths(
+  memo: CodingContextMemo,
+  gone: ReadonlySet<string>,
+): CodingContextMemo {
+  if (gone.size === 0) return memo
+  return {
+    ...memo,
+    recentFileDigests: (memo.recentFileDigests ?? []).filter((d) => !gone.has(d.path)),
+    recentFiles: memo.recentFiles.filter((f) => !gone.has(memoEntryPath(f))),
+  }
+}
+
+/**
+ * Tracked paths that no longer exist. `exists` errors count as "still there", so a
+ * flaky check never drops a live digest.
+ */
+export async function findGoneMemoPaths(
+  memo: CodingContextMemo,
+  exists: (path: string) => Promise<boolean>,
+): Promise<Set<string>> {
+  const checked = await Promise.all(
+    memoTrackedPaths(memo).map(async (p) => [p, await exists(p).catch(() => true)] as const),
+  )
+  return new Set(checked.filter(([, ok]) => !ok).map(([p]) => p))
+}
+
 export function buildCodingMemoHint(
   memo: CodingContextMemo,
   opts?: { buildWithResearch?: boolean },
 ): string {
-  const commandLines = memo.recentCommands.map((c) => {
-    const status = c.ok ? 'OK' : 'FAIL'
-    const tail = c.snippet ? `: ${c.snippet}` : ''
-    return `${c.command} → ${status}${tail}`
-  })
+  const summary = memo.lastTurnSummary.trim()
+  // The last turn's summary already lists its commands; repeat only older ones.
+  const commandLines = memo.recentCommands
+    .filter((c) => !summary.includes(oneLineCommand(c.command)))
+    .map((c) => {
+      const status = c.ok ? 'OK' : 'FAIL'
+      const tail = c.snippet ? `: ${c.snippet}` : ''
+      return `${oneLineCommand(c.command)} → ${status}${tail}`
+    })
 
   const reuseLine = opts?.buildWithResearch
     ? 'These files/searches/digests came from Plan mode — do not re-list the whole tree or run broad coding_explore unless research is missing. Prefer digests + targeted range-reads over re-reading whole files.'

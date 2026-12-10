@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyTurnSummary,
   buildCodingMemoHint,
   buildCodingTurnSummary,
+  dropMemoPaths,
   emptyCodingContextMemo,
+  findGoneMemoPaths,
+  pushRecentCommand,
   emptyCodingTurnLog,
   normalizeCodingContextMemo,
   recordCodingToolInTurnLog,
@@ -175,5 +179,55 @@ describe('buildCodingMemoHint + lastTurnSummary', () => {
     )
     expect(n.lastTurnSummary).toBe('hello turn')
     expect(n.recentFiles).toEqual(['a.ts'])
+  })
+})
+
+describe('memo hygiene', () => {
+  it('stores a multi-line command as one clipped line', () => {
+    const script = `python - <<'EOF'\n${'print(1)\n'.repeat(40)}EOF`
+    const [entry] = pushRecentCommand([], { command: script, ok: true, snippet: '' })
+    expect(entry?.command).not.toContain('\n')
+    expect(entry?.command.length ?? 0).toBeLessThanOrEqual(100)
+  })
+
+  it('does not repeat commands the last turn summary already lists', () => {
+    const memo = {
+      ...emptyCodingContextMemo('/p'),
+      lastTurnSummary: 'Last coding turn:\nCommands:\n- npm test → OK',
+      recentCommands: [
+        { command: 'npm test', ok: true, snippet: '' },
+        { command: 'npm run lint', ok: true, snippet: '' },
+      ],
+    }
+    const line = buildCodingMemoHint(memo)
+      .split('\n')
+      .find((l) => l.startsWith('- Recent commands:'))
+    expect(line).toBe('- Recent commands: npm run lint → OK')
+  })
+
+  it('a finished turn replaces older failures with its own summary', () => {
+    const memo = { ...emptyCodingContextMemo('/p'), recentFailures: ['edit_code: old'] }
+    const next = applyTurnSummary(memo, 'Last coding turn:')
+    expect(next.recentFailures).toEqual([])
+    expect(next.lastTurnSummary).toBe('Last coding turn:')
+  })
+
+  it('drops digests and recent files of deleted paths', async () => {
+    const memo = {
+      ...emptyCodingContextMemo('/p'),
+      recentFiles: ['src/gone.ts (edited lines 1-3)', 'src/kept.ts'],
+      recentFileDigests: [
+        { path: 'src/gone.ts', digest: 'x' },
+        { path: 'src/kept.ts', digest: 'y' },
+      ],
+    }
+    const gone = await findGoneMemoPaths(memo, async (p) => {
+      if (p === 'src/kept.ts') throw new Error('flaky')
+      return p !== 'src/gone.ts'
+    })
+    expect([...gone]).toEqual(['src/gone.ts'])
+    const next = dropMemoPaths(memo, gone)
+    expect(next.recentFiles).toEqual(['src/kept.ts'])
+    expect(next.recentFileDigests.map((d) => d.path)).toEqual(['src/kept.ts'])
   })
 })

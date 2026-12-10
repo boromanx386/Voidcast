@@ -33,7 +33,6 @@ import {
   type WorkerBlackboard,
   type WorkerBlackboardEntry,
   type WorkerRunResult,
-  type WorkerTypeCheckResult,
 } from '../src/lib/codingWorkers'
 import { createWorkerSteerQueue, pushWorkerSteer } from '../src/lib/workerSteer'
 import { buildToolsList } from '../src/lib/toolDefinitions'
@@ -568,27 +567,20 @@ describe('formatBatchTypeCheck', () => {
 })
 
 describe('worker report shaping', () => {
-  const verificationOf = (verified: string[], failures: string[]): WorkerTypeCheckResult => ({
-    verified,
-    failures,
-  })
-
-  it('caps model prose and keeps typecheck verdicts while dropping raw diagnostics', () => {
+  it('caps model prose', () => {
     const digest = formatWorkerDigest({
       workerLabel: 'WORKER 1',
       body: 'A'.repeat(CODING_WORKER_DIGEST_MAX_CHARS + 900),
-      verification: verificationOf(['check_types: clean (electron-app)'], []),
     })
     expect(digest.startsWith('WORKER 1:')).toBe(true)
-    expect(digest.endsWith('…\nVerification: check_types: clean (electron-app)')).toBe(true)
+    expect(digest.endsWith('…')).toBe(true)
     expect(digest.length).toBeLessThan(CODING_WORKER_DIGEST_MAX_CHARS + 200)
   })
 
-  it('leaves a short digest untouched and omits the verification line when silent', () => {
+  it('leaves a short digest untouched', () => {
     const digest = formatWorkerDigest({
       workerLabel: 'WORKER 2',
       body: 'Changed: a.ts\nVerified: tests pass\nBlocked: none',
-      verification: verificationOf([], []),
     })
     expect(digest).toBe('WORKER 2:\nChanged: a.ts\nVerified: tests pass\nBlocked: none')
     expect(digest).not.toContain('…')
@@ -602,8 +594,6 @@ describe('worker report shaping', () => {
         worker: 'WORKER 1',
         goal: 'g',
         changed: ['src/a.ts'],
-        verified: ['check_types: clean (electron-app)'],
-        failed: [],
         blockers: [`read_file: ${'e'.repeat(400)}`],
       },
     }

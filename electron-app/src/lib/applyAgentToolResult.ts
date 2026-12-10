@@ -311,7 +311,8 @@ export function applyAgentToolResult(
           const c = typeof args?.command === 'string' ? args.command : ''
           if (c) failureLabel = `${name}: ${c.split(' ')[0]}`
         }
-        const failureEntry = `${failureLabel}: ${result.slice(0, 120)}`
+        // One line: a multi-line command echo used to land in the prompt verbatim.
+        const failureEntry = `${failureLabel}: ${result.trim().replace(/\s+/g, ' ').slice(0, 120)}`
         next.recentFailures = pushRecentUnique(next.recentFailures, failureEntry, 6)
       } else if (filePath) {
         // Cross-turn structural digests (session-scoped).
