@@ -1470,6 +1470,8 @@ export type CodingSettings = {
   showTerminal: boolean
   /** Coding panel: WEB (built-in browser) exclusive view mode. */
   showWeb: boolean
+  /** Coding panel: GIT (commit history) exclusive view mode. Mutually exclusive with showWeb. */
+  showGit: boolean
   /**
    * Built-in browser profile: '' = one profile per coding project (default),
    * 'shared' = one profile for the whole app, anything else = a named profile.
@@ -1852,6 +1854,7 @@ export const defaults: AppSettings = {
     showFilePreview: true,
     showTerminal: true,
     showWeb: false,
+    showGit: false,
     browserProfile: '',
     panelWidthPx: CODING_PANEL_WIDTH_DEFAULT,
     fileTreeHeightPx: CODING_FILE_TREE_HEIGHT_DEFAULT,
@@ -2030,6 +2033,8 @@ function normalizeTools(s: AppSettings): AppSettings {
       : defaults.coding.showTerminal
   const showWeb =
     typeof s.coding?.showWeb === 'boolean' ? s.coding.showWeb : defaults.coding.showWeb
+  const showGit =
+    typeof s.coding?.showGit === 'boolean' ? s.coding.showGit : defaults.coding.showGit
   const browserProfile =
     typeof s.coding?.browserProfile === 'string'
       ? s.coding.browserProfile.trim().slice(0, 60)
@@ -2052,12 +2057,16 @@ function normalizeTools(s: AppSettings): AppSettings {
   let st = showFileTree
   let sp = showFilePreview
   let sm = showTerminal
+  // WEB and GIT are exclusive panel modes; WEB wins when a stale settings file
+  // somehow carries both, mirroring the older WEB-over-panes precedence.
   let sw = showWeb
-  if (!st && !sp && !sm && !sw) {
+  let sg = showGit && !sw
+  if (!st && !sp && !sm && !sw && !sg) {
     st = defaults.coding.showFileTree
     sp = defaults.coding.showFilePreview
     sm = defaults.coding.showTerminal
     sw = defaults.coding.showWeb
+    sg = defaults.coding.showGit
   }
   return {
     ...s,
@@ -2094,6 +2103,7 @@ function normalizeTools(s: AppSettings): AppSettings {
       showFilePreview: sp,
       showTerminal: sm,
       showWeb: sw,
+      showGit: sg,
       browserProfile,
       panelWidthPx,
       fileTreeHeightPx,

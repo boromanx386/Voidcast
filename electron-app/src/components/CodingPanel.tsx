@@ -5,6 +5,7 @@ import { FolderIcon } from '@/components/icons/FolderIcon'
 import { FilePreview } from '@/components/coding/FilePreview'
 import { TerminalView, type TerminalTab } from '@/components/coding/TerminalView'
 import { BrowserPane } from '@/components/BrowserPane'
+import { GitHistory } from '@/components/coding/GitHistory'
 import { filterCodingTreeEntries } from '@/lib/codingTreeFilter'
 import {
   buildGitStatusByPath,
@@ -62,6 +63,7 @@ type CodingUiVisibilityPatch = Partial<
     | 'showFilePreview'
     | 'showTerminal'
     | 'showWeb'
+    | 'showGit'
     | 'panelWidthPx'
     | 'fileTreeHeightPx'
     | 'terminalHeightPx'
@@ -117,14 +119,18 @@ const SECTION_META: Record<(typeof SECTION_KEYS)[number], { label: string; title
   showTerminal: { label: 'TERM', title: 'Toggle terminal output' },
 }
 
-/** Header mode switch: the pane stack, or the browser taking over the whole body. */
-const PANEL_MODES = ['coding', 'web'] as const
+/** Header mode switch: the pane stack, the browser, or commit history taking over the whole body. */
+const PANEL_MODES = ['coding', 'web', 'git'] as const
 
 const PANEL_MODE_META: Record<(typeof PANEL_MODES)[number], { label: string; title: string }> = {
   coding: { label: '◆ CODING', title: 'Coding panel: file tree, preview and terminal' },
   web: {
     label: '● WEB',
     title: 'Voidcast browser — the same view the agent drives with browser_* tools',
+  },
+  git: {
+    label: '⑂ GIT',
+    title: 'Commit history — browse previous commits, changed files and diffs',
   },
 }
 
@@ -367,7 +373,8 @@ export function CodingPanel({
 
   // The folder belongs to the chat on screen; settings only seed it at boot.
   const projectPath = chatProjectPath.trim()
-  const { showFileTree, showFilePreview, showTerminal, showWeb } = settings.coding
+  const { showFileTree, showFilePreview, showTerminal, showWeb, showGit } = settings.coding
+  const showExclusiveMode = showWeb || showGit
   const savedFileTreeHeight = settings.coding.fileTreeHeightPx
   const savedTerminalHeight = settings.coding.terminalHeightPx
 
@@ -482,42 +489,60 @@ export function CodingPanel({
     [terminalHeight, onCodingUiChange],
   )
 
-  /** Remembers the pane combination WEB replaced, so leaving WEB restores it. */
-  const preWebSectionsRef = useRef<{
+  /** Remembers the pane combination an exclusive mode (WEB/GIT) replaced, so leaving restores it. */
+  const preExclusiveSectionsRef = useRef<{
     showFileTree: boolean
     showFilePreview: boolean
     showTerminal: boolean
   } | null>(null)
 
   /**
-   * CODING ⇄ WEB. WEB stores the visible panes here and blanks them; leaving WEB
-   * restores exactly that combination (never an empty body).
+   * CODING ⇄ WEB ⇄ GIT. Exclusive modes store the visible panes here and blank
+   * them; leaving one restores exactly that combination (never an empty body).
+   * Switching WEB → GIT (or back) keeps the stored combination and only flips
+   * the exclusive flags.
    */
   const setPanelMode = useCallback(
     (mode: (typeof PANEL_MODES)[number]) => {
-      if (mode === 'web') {
-        if (settings.coding.showWeb) return
-        preWebSectionsRef.current = {
+      const { showWeb: curWeb, showGit: curGit } = settings.coding
+      const inExclusive = curWeb || curGit
+      if (mode === 'coding') {
+        if (!inExclusive) return
+        const prev = preExclusiveSectionsRef.current
+        preExclusiveSectionsRef.current = null
+        const restored =
+          prev && (prev.showFileTree || prev.showFilePreview || prev.showTerminal)
+            ? prev
+            : { showFileTree: true, showFilePreview: true, showTerminal: true }
+        onCodingUiChange({ showWeb: false, showGit: false, ...restored })
+        return
+      }
+      const wantWeb = mode === 'web'
+      if (wantWeb ? curWeb : curGit) return
+      if (!inExclusive) {
+        preExclusiveSectionsRef.current = {
           showFileTree: settings.coding.showFileTree,
           showFilePreview: settings.coding.showFilePreview,
           showTerminal: settings.coding.showTerminal,
         }
+      }
+      if (wantWeb) {
         onCodingUiChange({
           showWeb: true,
+          showGit: false,
           showFileTree: false,
           showFilePreview: false,
           showTerminal: false,
         })
-        return
+      } else {
+        onCodingUiChange({
+          showGit: true,
+          showWeb: false,
+          showFileTree: false,
+          showFilePreview: false,
+          showTerminal: false,
+        })
       }
-      if (!settings.coding.showWeb) return
-      const prev = preWebSectionsRef.current
-      preWebSectionsRef.current = null
-      const restored =
-        prev && (prev.showFileTree || prev.showFilePreview || prev.showTerminal)
-          ? prev
-          : { showFileTree: true, showFilePreview: true, showTerminal: true }
-      onCodingUiChange({ showWeb: false, ...restored })
     },
     [onCodingUiChange, settings.coding],
   )
@@ -1276,7 +1301,7 @@ export function CodingPanel({
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex items-center gap-1.5" role="group" aria-label="Panel mode">
           {PANEL_MODES.map((mode) => {
-            const on = mode === 'web' ? showWeb : !showWeb
+            const on = mode === 'web' ? showWeb : mode === 'git' ? showGit : !showExclusiveMode
             const { label, title } = PANEL_MODE_META[mode]
             return (
               <button
@@ -1335,8 +1360,8 @@ export function CodingPanel({
           onTrust={onTrustProject}
         />
       ) : null}
-      {/* Panes only exist in CODING mode — WEB takes the whole body, so the toolbar is hidden. */}
-      {!showWeb ? (
+      {/* Panes only exist in CODING mode — WEB/GIT take the whole body, so the toolbar is hidden. */}
+      {!showExclusiveMode ? (
         <div
           className="flex shrink-0 flex-wrap gap-1.5"
           role="toolbar"
@@ -1372,13 +1397,21 @@ export function CodingPanel({
         }`}
       >
         {(() => {
-          // WEB is an exclusive view mode: the native browser takes the whole body
+          // WEB and GIT are exclusive view modes: they take the whole body
           // (no splitters, no commit bar, no RUN row).
           if (showWeb) {
             return (
               <BrowserPane
                 projectPath={projectPath || undefined}
                 browserProfile={settings.coding.browserProfile}
+              />
+            )
+          }
+          if (showGit) {
+            return (
+              <GitHistory
+                projectPath={projectPath}
+                refreshKey={`${projectPath}|${gitRevision}|${localGitBump}`}
               />
             )
           }
@@ -1668,7 +1701,7 @@ export function CodingPanel({
           )
         })()}
       </div>
-      {!showWeb && (
+      {!showExclusiveMode && (
         <div className="flex shrink-0 gap-2">
           <input
             type="text"

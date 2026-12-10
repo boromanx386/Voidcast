@@ -2350,6 +2350,8 @@ ipcMain.handle(
         | 'status'
         | 'diff'
         | 'log'
+        | 'history'
+        | 'commitFiles'
         | 'show'
         | 'stage'
         | 'unstage'
@@ -2367,6 +2369,7 @@ ipcMain.handle(
       commitAll?: boolean
       commitMessage?: string
       logMaxCount?: number
+      logSkip?: number
       logPath?: string
       showRef?: string
       showPath?: string
@@ -2386,6 +2389,8 @@ ipcMain.handle(
         | 'status'
         | 'diff'
         | 'log'
+        | 'history'
+        | 'commitFiles'
         | 'show'
         | 'stage'
         | 'unstage'
@@ -2397,6 +2402,8 @@ ipcMain.handle(
         | 'stashPop' =
         modeRaw === 'diff' ||
         modeRaw === 'log' ||
+        modeRaw === 'history' ||
+        modeRaw === 'commitFiles' ||
         modeRaw === 'show' ||
         modeRaw === 'stage' ||
         modeRaw === 'unstage' ||
@@ -2675,6 +2682,67 @@ ipcMain.handle(
         }
         const combined = [r.stdout, r.stderr].filter(Boolean).join('\n').trim()
         return { ok: true as const, text: truncateGitOutput(combined || '(no commits)') }
+      }
+
+      if (mode === 'history') {
+        const nRaw = Number(payload?.logMaxCount)
+        const n = Number.isFinite(nRaw) ? Math.min(100, Math.max(1, Math.floor(nRaw))) : 50
+        const skipRaw = Number(payload?.logSkip)
+        const skip = Number.isFinite(skipRaw)
+          ? Math.min(100_000, Math.max(0, Math.floor(skipRaw)))
+          : 0
+        const args = [
+          '-c',
+          'core.quotepath=false',
+          'log',
+          '--no-color',
+          '-n',
+          String(n),
+          '--skip',
+          String(skip),
+          '--decorate',
+          '--format=%H%x1f%P%x1f%an%x1f%aI%x1f%D%x1f%s%x1e',
+        ]
+        const r = await runGitCapture(root, args)
+        if (!r.ok) return { ok: false as const, error: r.error }
+        if (r.code !== 0) {
+          // A repo with no commits yet has no HEAD to log; the panel shows empty state.
+          if (/does not have any commits yet|unknown revision/i.test(r.stderr)) {
+            return { ok: true as const, text: '' }
+          }
+          return {
+            ok: false as const,
+            error: r.stderr.trim() || `git log failed (exit ${r.code}).`,
+          }
+        }
+        return { ok: true as const, text: truncateGitOutput(r.stdout || '') }
+      }
+
+      if (mode === 'commitFiles') {
+        const ref = String(payload?.showRef ?? '').trim()
+        if (!/^[0-9a-fA-F]{7,64}$/.test(ref)) {
+          return { ok: false as const, error: 'Invalid commit ref.' }
+        }
+        const args = [
+          '-c',
+          'core.quotepath=false',
+          'show',
+          '--root',
+          '--no-color',
+          '--raw',
+          '--numstat',
+          '--format=',
+          ref,
+        ]
+        const r = await runGitCapture(root, args)
+        if (!r.ok) return { ok: false as const, error: r.error }
+        if (r.code !== 0) {
+          return {
+            ok: false as const,
+            error: r.stderr.trim() || `git show failed (exit ${r.code}).`,
+          }
+        }
+        return { ok: true as const, text: truncateGitOutput((r.stdout || '').trim()) }
       }
 
       if (mode === 'show') {

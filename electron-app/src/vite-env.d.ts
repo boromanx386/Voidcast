@@ -451,6 +451,8 @@ interface VoidcastBridge {
       | 'status'
       | 'diff'
       | 'log'
+      | 'history'
+      | 'commitFiles'
       | 'show'
       | 'stage'
       | 'unstage'
@@ -466,6 +468,7 @@ interface VoidcastBridge {
     commitAll?: boolean
     commitMessage?: string
     logMaxCount?: number
+    logSkip?: number
     logPath?: string
     showRef?: string
     showPath?: string

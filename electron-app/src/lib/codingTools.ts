@@ -306,6 +306,8 @@ export async function invokeCodingGit(
     | { mode: 'status' }
     | { mode: 'diff'; path?: string; staged?: boolean }
     | { mode: 'log'; logMaxCount?: number; logPath?: string }
+    | { mode: 'history'; logMaxCount?: number; logSkip?: number }
+    | { mode: 'commitFiles'; showRef: string }
     | { mode: 'show'; showRef?: string; showPath?: string }
     | { mode: 'stage'; path: string }
     | { mode: 'unstage'; path: string }
@@ -340,50 +342,63 @@ export async function invokeCodingGit(
               logMaxCount: options.logMaxCount,
               logPath: options.logPath,
             }
-          : options.mode === 'show'
+          : options.mode === 'history'
             ? {
                 projectPath,
-                mode: 'show' as const,
-                showRef: options.showRef,
-                showPath: options.showPath,
+                mode: 'history' as const,
+                logMaxCount: options.logMaxCount,
+                logSkip: options.logSkip,
               }
-            : options.mode === 'commit'
+            : options.mode === 'commitFiles'
               ? {
                   projectPath,
-                  mode: 'commit' as const,
-                  commitMessage: options.message,
-                  commitAll: options.all === true,
+                  mode: 'commitFiles' as const,
+                  showRef: options.showRef,
                 }
-              : options.mode === 'discardAll'
-                ? { projectPath, mode: 'discardAll' as const }
-                : options.mode === 'stashList'
-                  ? { projectPath, mode: 'stashList' as const }
-                  : options.mode === 'stashPush'
-                    ? {
-                        projectPath,
-                        mode: 'stashPush' as const,
-                        stashMessage: options.message,
-                        path: options.path,
-                        stashIncludeUntracked: options.includeUntracked,
-                      }
-                    : options.mode === 'stashPop'
-                      ? {
-                          projectPath,
-                          mode: 'stashPop' as const,
-                          stashRef: options.stashRef,
-                        }
-                      : options.mode === 'discard'
+              : options.mode === 'show'
+                ? {
+                    projectPath,
+                    mode: 'show' as const,
+                    showRef: options.showRef,
+                    showPath: options.showPath,
+                  }
+                : options.mode === 'commit'
+                  ? {
+                      projectPath,
+                      mode: 'commit' as const,
+                      commitMessage: options.message,
+                      commitAll: options.all === true,
+                    }
+                  : options.mode === 'discardAll'
+                    ? { projectPath, mode: 'discardAll' as const }
+                    : options.mode === 'stashList'
+                      ? { projectPath, mode: 'stashList' as const }
+                      : options.mode === 'stashPush'
                         ? {
                             projectPath,
-                            mode: 'discard' as const,
+                            mode: 'stashPush' as const,
+                            stashMessage: options.message,
                             path: options.path,
-                            toHead: options.toHead,
+                            stashIncludeUntracked: options.includeUntracked,
                           }
-                        : {
-                            projectPath,
-                            mode: options.mode,
-                            path: options.path,
-                          }
+                        : options.mode === 'stashPop'
+                          ? {
+                              projectPath,
+                              mode: 'stashPop' as const,
+                              stashRef: options.stashRef,
+                            }
+                          : options.mode === 'discard'
+                            ? {
+                                projectPath,
+                                mode: 'discard' as const,
+                                path: options.path,
+                                toHead: options.toHead,
+                              }
+                            : {
+                                projectPath,
+                                mode: options.mode,
+                                path: options.path,
+                              }
   const res = await fn(payload)
   return { ok: res.ok, text: res.ok ? res.text : res.error || 'Git command failed.' }
 }

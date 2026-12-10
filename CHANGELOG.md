@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **GIT tab in the coding panel**: a third panel mode next to CODING and WEB shows the commit history of the open project (new `showGit` setting, mutually exclusive with `showWeb`). Each commit shows its subject, author, relative time, `HEAD`/branch/tag chips and short hash (click to copy the full hash). Expanding a commit lists its changed files with `+adds/−dels`, and clicking a file shows its diff. The list filters by message, author, hash or ref, loads in pages of 50 ("Load older"), and refreshes when git state changes elsewhere. Read-only: checkout, cherry-pick and revert are not offered yet.
+
 - **Temperature and top_p per model**: Options → Agent, under the global TEMPERATURE slider, now has THIS_MODEL_SAMPLING for the selected model. A model with a value set there uses it instead of the global one (for example Qwen at 0.6 / 0.95 while everything else stays on the global value); empty fields follow the global value. top_p is sent only when you set it. Overrides on other models are listed below with a ✕ to remove them. The temperature shown to the agent in its runtime context is the one the turn really uses. Anthropic Messages and Responses API models still get no sampling parameters, and sub-agents keep their fixed 0.2.
 
 ### Changed

@@ -372,6 +372,44 @@ describe('openrouter provider by model', () => {
   })
 })
 
+describe('coding panel exclusive modes', () => {
+  test('showGit alone survives normalization', () => {
+    const s = normalizeSettingsCandidate({
+      coding: {
+        ...defaults.coding,
+        showFileTree: false,
+        showFilePreview: false,
+        showTerminal: false,
+        showWeb: false,
+        showGit: true,
+      },
+    })
+    expect(s.coding.showGit).toBe(true)
+    expect(s.coding.showWeb).toBe(false)
+  })
+
+  test('WEB wins when both exclusive modes are set', () => {
+    const s = normalizeSettingsCandidate({
+      coding: { ...defaults.coding, showWeb: true, showGit: true },
+    })
+    expect(s.coding.showWeb).toBe(true)
+    expect(s.coding.showGit).toBe(false)
+  })
+
+  test('missing showGit defaults to false', () => {
+    const { showGit: _ignored, ...codingWithoutGit } = defaults.coding as Record<
+      string,
+      unknown
+    > & {
+      showGit: boolean
+    }
+    const s = normalizeSettingsCandidate({
+      coding: { ...codingWithoutGit } as AppSettings['coding'],
+    })
+    expect(s.coding.showGit).toBe(false)
+  })
+})
+
 describe('sub-agent has no default model', () => {
   test('a fresh install leaves both sub-agent models empty', () => {
     const s = normalizeSubAgent({ ...defaults })

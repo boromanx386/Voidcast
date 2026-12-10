@@ -504,6 +504,8 @@ contextBridge.exposeInMainWorld('voidcast', {
       | 'status'
       | 'diff'
       | 'log'
+      | 'history'
+      | 'commitFiles'
       | 'show'
       | 'stage'
       | 'unstage'
@@ -519,6 +521,7 @@ contextBridge.exposeInMainWorld('voidcast', {
     commitAll?: boolean
     commitMessage?: string
     logMaxCount?: number
+    logSkip?: number
     logPath?: string
     showRef?: string
     showPath?: string

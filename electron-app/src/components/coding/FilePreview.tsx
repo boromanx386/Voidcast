@@ -35,7 +35,7 @@ function normalizePreviewLines(content: string): string[] {
   return content.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
 }
 
-function DiffLines({ content }: { content: string }) {
+export function DiffLines({ content }: { content: string }) {
   const lines = normalizePreviewLines(content)
   return (
     <>
