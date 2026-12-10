@@ -247,6 +247,8 @@ app.add_middleware(
         # The Custom provider's real base URL; without it the preflight fails and the
         # renderer only sees "Failed to fetch".
         "X-Voidcast-Upstream",
+        # Chat id for the local Claude Agent bridge, so its sessions are keyed per chat.
+        "X-Bridge-Chat",
         "Anthropic-Version",
         "Anthropic-Beta",
     ],

@@ -13,6 +13,13 @@ import type { LoopTranscript, UiMessage } from '@/types/chat'
 /** Earlier turns are replayed while the request stays within this share of the context window. */
 export const LOOP_REPLAY_MAX_RATIO = 0.5
 
+/**
+ * After this long without a request the provider's prompt cache is cold (Anthropic's default
+ * lifetime is 5 minutes), so dropping older replays costs no cache and the first request after
+ * the pause pays for less. The newest turn still goes back whole, for "continue".
+ */
+export const LOOP_REPLAY_IDLE_MS = 5 * 60_000
+
 const IMAGE_NOTE =
   '[Image(s) were attached here; they are not repeated. Use image_recall to look again.]'
 
@@ -142,6 +149,9 @@ export function planLoopReplay(opts: {
   maxTokens: number
   newUserText: string
   ratio?: number
+  /** Now, in ms; with `idleMs`, a pause longer than that keeps only the newest turn. */
+  now?: number
+  idleMs?: number
 }): Set<string> {
   const candidates = replayCandidates(opts.history, opts.key)
   if (!candidates.length || !(opts.maxTokens > 0)) return new Set()
@@ -162,6 +172,17 @@ export function planLoopReplay(opts: {
         ) +
         approxTextTokens(opts.newUserText)
   let first = 0
+  const endedAt = newest.turnEndedAt
+  const idle =
+    opts.now !== undefined &&
+    opts.idleMs !== undefined &&
+    typeof endedAt === 'number' &&
+    opts.now - endedAt > opts.idleMs
+  // Cold cache: older replays would be paid as new input anyway, so they fall back now.
+  while (idle && first < candidates.length - 1) {
+    estimate -= candidates[first].loopTranscript?.approxTokens ?? 0
+    first++
+  }
   while (estimate > limit && first < candidates.length) {
     estimate -= candidates[first].loopTranscript?.approxTokens ?? 0
     first++

@@ -8,7 +8,9 @@ import { logPromptCache, parseRetryAfterSeconds } from './ollama'
 import {
   assertCloudLlmApiKey,
   assertCustomLlmRoute,
+  CLAUDE_AGENT_BRIDGE_CHAT_HEADER,
   CUSTOM_LLM_UPSTREAM_HEADER,
+  isClaudeAgentBridgeUrl,
   type CustomLlmRoute,
 } from '@/lib/cloudLlm'
 import { isElectron } from './platform'
@@ -127,7 +129,15 @@ function altPathIdentity(options: StreamOpenRouterChatParams): {
 
 /** Upstream header for a Custom request; nothing for every other provider. */
 function customUpstreamHeaders(options: StreamOpenRouterChatParams): Record<string, string> {
-  return options.custom ? { [CUSTOM_LLM_UPSTREAM_HEADER]: options.custom.upstream } : {}
+  if (!options.custom) return {}
+  const headers: Record<string, string> = { [CUSTOM_LLM_UPSTREAM_HEADER]: options.custom.upstream }
+  // Only the local bridge gets the chat id: it keys SDK sessions by it, so two chats that
+  // open with the same message never resume each other. Other Custom servers never see it.
+  const chat = options.opencodeSessionId?.trim()
+  if (chat && isClaudeAgentBridgeUrl(options.custom.upstream)) {
+    headers[CLAUDE_AGENT_BRIDGE_CHAT_HEADER] = chat.slice(0, 256)
+  }
+  return headers
 }
 
 const RETRYABLE_STATUS = new Set([429, 502, 503, 504])

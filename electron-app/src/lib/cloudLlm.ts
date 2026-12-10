@@ -33,6 +33,20 @@ export function isOpenAiCompatibleCloudLlmProvider(provider: LlmProvider): boole
 /** Header that carries a Custom endpoint's real base URL to the local tools proxy. */
 export const CUSTOM_LLM_UPSTREAM_HEADER = 'x-voidcast-upstream'
 
+/** Port of the Claude Agent bridge in the main process (claudeAgentBridge.ts). */
+const CLAUDE_AGENT_BRIDGE_URL = /^https?:\/\/(127\.0\.0\.1|localhost):8799(\/|$)/i
+
+/**
+ * True for a Custom endpoint that is the local Claude Agent bridge. Its SDK session keeps
+ * the whole conversation itself and takes only the newest message from each request.
+ */
+export function isClaudeAgentBridgeUrl(url: string | undefined): boolean {
+  return CLAUDE_AGENT_BRIDGE_URL.test((url ?? '').trim())
+}
+
+/** Header that tells the Claude Agent bridge which chat a request belongs to. */
+export const CLAUDE_AGENT_BRIDGE_CHAT_HEADER = 'x-bridge-chat'
+
 /** Where a Custom provider request really goes, and which wire format it speaks. */
 export type CustomLlmRoute = {
   upstream: string
