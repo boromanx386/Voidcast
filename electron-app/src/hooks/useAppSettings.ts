@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { mergeExternalSettings } from '@/lib/externalSettingsSync'
 import { isElectron } from '@/lib/platform'
 import { loadSettings, saveSettings, type AppSettings } from '@/lib/settings'
+import { version as packageVersion } from '../../package.json'
 
 export function useAppSettings() {
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings())
   const effectivePdfOutputDir = settings.pdfOutputDir.trim()
-  const [appVersion, setAppVersion] = useState('2.15.1')
+  // Read from package.json so a release bump cannot leave a stale literal behind.
+  const [appVersion, setAppVersion] = useState(packageVersion)
 
   useEffect(() => {
     saveSettings(settings)

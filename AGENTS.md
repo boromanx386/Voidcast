@@ -68,11 +68,10 @@ python -m unittest discover -p "test_*.py"
 ## 4. Versioning & release
 
 - Single source of truth: `version` in `electron-app/package.json`. A bump must keep
-  **all four** spots in sync: that file, `electron-app/package-lock.json` (root `version`
-  **and** `packages[""].version`), and the default `appVersion` in
-  `electron-app/src/hooks/useAppSettings.ts`.
+  it in sync with `electron-app/package-lock.json` (root `version` **and**
+  `packages[""].version`). The UI imports its default `appVersion` from `package.json`.
 - The git tag **must** equal it (`vX.Y.Z`) — `release.yml` fails the build on a mismatch.
-- `npm run release -- --bump patch|minor|major` bumps all four spots, commits, tags and
+- `npm run release -- --bump patch|minor|major` bumps those spots, commits, tags and
   pushes. CI then runs `ci.yml`, then a matrix (`windows-latest` + `ubuntu-latest`), each OS builds its
   own installer, and one job publishes **a single GitHub Release** with the installers
   plus `latest*.yml` update manifests.

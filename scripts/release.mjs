@@ -5,7 +5,7 @@
  * 1) (optional) `--bump` raises the version in:
  *      electron-app/package.json
  *      electron-app/package-lock.json
- *      electron-app/src/hooks/useAppSettings.ts  (default appVersion)
+ *    (the UI reads its default version from package.json)
  * 2) commits every pending change  ("chore: release vX.Y.Z")
  * 3) tags vX.Y.Z
  * 4) pushes the branch + tag
@@ -77,7 +77,7 @@ Voidcast release helper
 
 Options:
   --bump <kind>    bump the version before committing: patch | minor | major
-                   (writes package.json, package-lock.json and useAppSettings.ts)
+                   (writes package.json and package-lock.json)
   --dry-run        show what would happen, change nothing
   --no-push        commit + tag locally, skip the push
   -m, --message    commit message (default: "chore: release vX.Y.Z")
@@ -102,7 +102,6 @@ if (!gitTry('rev-parse', '--show-toplevel').ok) die('Not inside a git repository
 
 const pkgPath = join(root, 'electron-app', 'package.json')
 const lockPath = join(root, 'electron-app', 'package-lock.json')
-const tsPath = join(root, 'electron-app', 'src', 'hooks', 'useAppSettings.ts')
 
 let version = ''
 try {
@@ -158,23 +157,6 @@ function bumpJsonVersion(file, from, to) {
   return hits
 }
 
-function bumpTsDefault(file, to) {
-  let src
-  try {
-    src = readFileSync(file, 'utf8')
-  } catch {
-    warn(`${file}: file missing — skipping`)
-    return 0
-  }
-  const re = /(\[appVersion[^\]]*\]\s*=\s*useState\()\s*'[^']*'/
-  if (!re.test(src)) {
-    warn(`${file}: no appVersion useState found — skipping`)
-    return 0
-  }
-  writeFileSync(file, src.replace(re, `$1'${to}'`))
-  return 1
-}
-
 if (bumpRaw !== undefined) {
   if (!BUMP_KINDS.includes(bumpRaw)) {
     die(`Unknown --bump "${bumpRaw}" (allowed: ${BUMP_KINDS.join(' | ')})`)
@@ -182,12 +164,11 @@ if (bumpRaw !== undefined) {
   const next = nextVersion(version, bumpRaw)
   log(`bumping ${C.bold(version)} → ${C.bold(next)} (${bumpRaw})`)
   if (DRY) {
-    log('[dry] would write the version to package.json, package-lock.json and useAppSettings.ts')
+    log('[dry] would write the version to package.json and package-lock.json')
   } else {
     let hits = 0
     hits += bumpJsonVersion(pkgPath, version, next)
     hits += bumpJsonVersion(lockPath, version, next)
-    hits += bumpTsDefault(tsPath, next)
     ok(`version written to ${hits} place${hits === 1 ? '' : 's'}`)
   }
   version = next
