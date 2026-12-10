@@ -727,16 +727,19 @@ async function handleMessages(body: Json, res: http.ServerResponse, chat = '') {
   const messages = (Array.isArray(body.messages) ? body.messages : []) as Msg[]
   if (!messages.length) throw new Error('messages is empty')
   // Cache breakpoints move between rounds; keyed on them, round 2 would start a new session.
-  // The chat id keeps two chats that open with the same message apart: sessions now outlive
-  // the process on disk, so a shared key would resume the other chat's transcript. The first
-  // message still counts, so sub-agents in the same chat keep sessions of their own.
-  const key = sha([
-    chat,
-    messages[0]?.role,
-    blocksOf(messages[0].content)
-      .slice(0, 3)
-      .map(({ cache_control: _cc, ...rest }) => rest),
-  ])
+  // With a chat id the key is the chat plus the system prompt: the first user message is no
+  // good there, because on turn 1 it carries the runtime context and from turn 2 on it is
+  // rebuilt without it, so every chat lost its session after one turn. The system prompt
+  // keeps compression and other side requests in the same chat on sessions of their own.
+  // Without a chat id (older clients) the first message is still the key.
+  const key = chat
+    ? sha(['chat', chat, systemText(body.system)])
+    : sha([
+        messages[0]?.role,
+        blocksOf(messages[0].content)
+          .slice(0, 3)
+          .map(({ cache_control: _cc, ...rest }) => rest),
+      ])
   const last = messages[messages.length - 1]
   const lastBlocks = blocksOf(last.content)
   const results = last.role === 'user' ? lastBlocks.filter((b) => b.type === 'tool_result') : []
@@ -810,7 +813,9 @@ async function handleMessages(body: Json, res: http.ServerResponse, chat = '') {
       ? `tool results do not match held calls (held ${s.held.length}, results ${results.length})`
       : `busy=${s.busy} held=${s.held.length} seen=${s.seenLen} len=${messages.length}`
   // eslint-disable-next-line no-console -- dev-only bridge, see why a chat lost its session
-  console.log(`Voidcast: Claude Agent new session (${why})`)
+  console.log(
+    `Voidcast: Claude Agent new session (${why}; chat=${chat ? 'yes' : 'no'} sys=${sha(systemText(body.system)).slice(0, 8)})`,
+  )
   if (s) closeSession(s)
   const { sdk } = await loadSdk()
   const resume = results.length

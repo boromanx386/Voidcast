@@ -177,6 +177,18 @@ describe('planLoopReplay', () => {
     ]).toEqual([])
   })
 
+  it('never drops a turn with an unlimited ratio (Claude Agent bridge)', () => {
+    expect([
+      ...planLoopReplay({
+        history: chat([90_000, 90_000]),
+        key: KEY,
+        maxTokens: 100_000,
+        newUserText: '',
+        ratio: Number.POSITIVE_INFINITY,
+      }),
+    ]).toEqual(['a0', 'a1'])
+  })
+
   it('lists every transcript that is not kept for removal', () => {
     expect(transcriptsToCollapse(chat([1, 1, null]), new Set(['a1']))).toEqual(['a0'])
   })

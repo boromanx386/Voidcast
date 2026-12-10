@@ -913,26 +913,27 @@ export function useChatAgent(deps: UseChatAgentDeps) {
       const turnSummary = opts?.contextWindow?.summary ?? hiddenContextSummary
       const turnThroughIndex = opts?.contextWindow?.throughIndex ?? contextCompressedThroughIndex
       const replayKey = loopTranscriptKey(turnSettings)
-      // The Claude Agent bridge keeps the whole conversation in its SDK session and reads only
-      // the newest message; a replay would gain nothing there, and dropping one later shortens
-      // the history, which makes the bridge rebuild its session from a full checkpoint.
-      const replayEnabled = !isClaudeAgentBridgeUrl(
+      // The Claude Agent bridge reads only the newest message and keeps the conversation in its
+      // SDK session, which it continues only while each request carries more messages than the
+      // last one. The replay gives it exactly that, so it stays on there, but never shrinks:
+      // a turn falling back to its record would shorten the history and force a full
+      // checkpoint, and what is sent to the local bridge costs nothing anyway.
+      const toBridge = isClaudeAgentBridgeUrl(
         resolveCloudLlmChatConfig(turnSettings)?.custom?.upstream,
       )
-      const replayIds = replayEnabled
-        ? planLoopReplay({
-            history: sliceUiHistoryForContext(
-              isEdit ? historyBeforeCurrentUserTurn(activeHistory) : activeHistory,
-              turnSummary,
-              turnThroughIndex,
-            ),
-            key: replayKey,
-            maxTokens: resolveContextLimit(turnSettings).maxTokens,
-            newUserText: text,
-            now: Date.now(),
-            idleMs: LOOP_REPLAY_IDLE_MS,
-          })
-        : new Set<string>()
+      const replayIds = planLoopReplay({
+        history: sliceUiHistoryForContext(
+          isEdit ? historyBeforeCurrentUserTurn(activeHistory) : activeHistory,
+          turnSummary,
+          turnThroughIndex,
+        ),
+        key: replayKey,
+        maxTokens: resolveContextLimit(turnSettings).maxTokens,
+        newUserText: text,
+        ...(toBridge
+          ? { ratio: Number.POSITIVE_INFINITY }
+          : { now: Date.now(), idleMs: LOOP_REPLAY_IDLE_MS }),
+      })
       const collapseIds = new Set(transcriptsToCollapse(activeHistory, replayIds))
       const withoutCollapsed = (list: UiMessage[]): UiMessage[] =>
         list.map((m) => {
@@ -1103,9 +1104,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
           (transcriptFormat === 'openrouter'
             ? ollamaMessagesToOpenRouter(history.slice(-1))
             : history.slice(-1))
-        const transcript = replayEnabled
-          ? sanitizeTranscriptForStorage(replayKey, transcriptFormat, sent)
-          : undefined
+        const transcript = sanitizeTranscriptForStorage(replayKey, transcriptFormat, sent)
         if (transcript && usage?.prompt_eval_count) {
           transcript.requestTokens = usage.prompt_eval_count
         }
