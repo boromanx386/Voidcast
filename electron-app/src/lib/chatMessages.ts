@@ -45,43 +45,18 @@ export function buildToolsCodingHint(
   const path = projectPath.trim() || '(not set)'
   const subOn = Boolean(opts?.codingSubAgentEnabled)
   const teamMode = Boolean(opts?.teamMode)
-  const exploreLine = subOn
-    ? teamMode
-      ? '- coding_explore — optional read-only map (compact digest). In Team mode, use sparingly before workers — do not replace run_coding_workers.\n'
-      : '- coding_explore — optional read-only codebase map (digest) on the coding sub-agent.\n'
-    : ''
-  const workersLine = subOn
-    ? teamMode
-      ? '- run_coding_workers — the main tool for multi-file / multi-area / multi-step builds: spawn 1–2 parallel workers with path-disjoint goals + path_prefix. Call early (after a light map if needed), not after grinding many edit_code calls yourself.\n'
-      : '- run_coding_workers — optional: spawn 1–2 parallel workers (coding sub-agent) for path-disjoint multi-area work. Use when helpful; otherwise implement yourself with edit_code/write_file.\n'
-    : ''
-  return `You have local coding tools scoped to the configured project folder. When the user asks to read, list, search, write, edit, refactor, fix, run, build, test, install or inspect git state in the project, call the matching coding tool in this turn before answering, instead of pasting code, diffs or terminal output from memory.
-
-Working with the tools (each tool's description says how to call it):
-- Large or unfamiliar file: find_symbols, then a targeted read_file range, then edit_code. Do not page a whole file with many range-reads.
-- Do not re-read a path already read this turn unless you need its exact text for a patch.
-- Never invent paths: find them with glob_files or search_files. All paths stay inside the project root.
-- Prefer the git_* tools over git through execute_command.
-- If Active coding processes lists a server still running, reuse it or stop_process(runId); do not start a duplicate.
-${exploreLine}${workersLine}
-Scope: do what the user asked. Do not add features, refactors or polish nobody requested; suggest them in your answer instead. Verify with the project's existing tests, build or check_types; do not build your own verification tooling (headless browsers, screenshot scripts, simulations) unless asked. Remove temporary files you create.
-${
-  teamMode && subOn
-    ? `
-TEAM MODE (orchestrator protocol — this is why Team exists):
-1. You coordinate; workers implement. Stay in Team — never escalate to Plan.
-2. Delegate with run_coding_workers only when the task splits into 2 path-disjoint areas that each need multi-step work (e.g. separate folders or packages). Use path_prefix for each task.
-2a. Before calling workers, locate code with coding_explore (or search_files), then write a short delegation per task: files, the change for each file, and how to verify it.
-3. The worker report already includes git_status, git_diff and one typecheck over everything they wrote — read it rather than re-running those, fix glue yourself if needed, and answer the user once.
-4. Otherwise do the work yourself with edit_code / write_file: single-file changes, tightly coupled edits, or small glue. A worker handoff costs more than a few direct edits. A short in-chat checklist is fine; Plan cards are a separate composer mode the user chooses.
-`
-    : subOn
+  // How to call each tool lives in its own description, and rules the runtime
+  // enforces (re-read guard, worker scope checks) need no prose. This hint only
+  // carries what no single tool knows: the project, the job's scope, Team's split.
+  const team =
+    teamMode && subOn
       ? `
-AGENT MODE workers (optional): run_coding_workers is available when coding sub-agent is enabled. Use it for independent multi-area parallel work if it helps; otherwise implement yourself. Not required for small single-file tasks.
-`
+
+TEAM MODE: you coordinate, workers implement. Hand work to run_coding_workers when it splits into independent areas (separate folders or packages) that each need several edits, and tell each worker which files to change, how, and how to check it. Do single-file, tightly coupled or small glue work yourself; a handoff costs more than a few direct edits. The worker report already holds git_status, git_diff and a typecheck. Plan mode is the user's choice; stay in Team.`
       : ''
-}
-Coding project root: ${path}`
+  return `You have local coding tools for the project at ${path}. When the user asks for work in the project (read, list, search, write, edit, run, build, test, install, git), call the matching coding tool in this turn rather than answering from memory or pasting code, diffs or terminal output. All paths are relative to the project root. Prefer the git_* tools over git in execute_command.
+
+Scope: do what the user asked. Do not add features, refactors or polish nobody requested; suggest them in your answer instead. Verify with the project's existing tests, build or check_types; do not build your own verification tooling (headless browsers, screenshot scripts, simulations) unless asked. Remove temporary files you create.${team}`
 }
 
 /** When any tools are enabled — reduces false claims about tool execution.

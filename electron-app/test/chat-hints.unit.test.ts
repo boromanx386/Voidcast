@@ -173,8 +173,9 @@ describe('buildToolsCodingHint', () => {
     const hint = buildToolsCodingHint('Q:/coding/vst')
     expect(hint).toContain('call the matching coding tool in this turn')
     expect(hint).toContain('Q:/coding/vst')
-    expect(hint).toContain('edit_code')
     expect(hint).toContain('execute_command')
+    // Per-tool recipes live in the tool descriptions, not here.
+    expect(hint).not.toContain('find_symbols')
   })
 
   test('team mode forbids plan escalate and prefers workers', () => {
@@ -183,21 +184,18 @@ describe('buildToolsCodingHint', () => {
       teamMode: true,
     })
     expect(hint).toContain('run_coding_workers')
-    expect(hint).toContain('orchestrator protocol')
     expect(hint).toContain('TEAM MODE')
-    expect(hint).toContain('only when the task splits into 2 path-disjoint areas')
-    expect(hint).toContain('coding_explore')
+    expect(hint).toContain('independent areas')
+    expect(hint).toContain('stay in Team')
   })
 
-  test('agent mode exposes workers as optional', () => {
+  test('agent mode leaves workers to the tool description', () => {
     const hint = buildToolsCodingHint('Q:/coding/vst', {
       codingSubAgentEnabled: true,
       teamMode: false,
     })
-    expect(hint).toContain('run_coding_workers')
-    expect(hint).toContain('optional')
-    expect(hint).toContain('AGENT MODE workers')
-    expect(hint).not.toContain('the main tool for multi-file')
+    expect(hint).not.toContain('TEAM MODE')
+    expect(hint).not.toContain('run_coding_workers')
   })
 })
 

@@ -187,7 +187,7 @@ describe('formatPlanForBuildPrompt', () => {
 }
 \`\`\``)!
     const prompt = formatPlanForBuildPrompt(plan)
-    expect(prompt).toContain('Prefer it over re-exploring')
+    expect(prompt).toContain('use it instead of re-exploring')
     expect(prompt).toContain('Research (from Plan mode — reuse this):')
     expect(prompt).toContain('Key files: src/a.ts')
     expect(prompt).toContain('Searches: BUILD_WITH_RESEARCH')
@@ -203,7 +203,7 @@ describe('formatPlanForBuildPrompt', () => {
 \`\`\``)!
     const prompt = formatPlanForBuildPrompt(plan, { teamWorkers: true })
     expect(prompt).toContain('run_coding_workers')
-    expect(prompt).toContain('path-disjoint')
+    expect(prompt).toContain('typecheck')
   })
 })
 

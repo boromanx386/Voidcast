@@ -164,7 +164,7 @@ describe('BUILD_WITH_RESEARCH wording', () => {
     expect(BUILD_WITH_RESEARCH_SYSTEM_HINT.toLowerCase()).not.toMatch(
       /re-read a file when you are about to edit/,
     )
-    expect(BUILD_WITH_RESEARCH_SYSTEM_HINT).toMatch(/targeted range-read|range-read/i)
+    expect(BUILD_WITH_RESEARCH_SYSTEM_HINT).toMatch(/instead of re-exploring/i)
     const prompt = formatPlanForBuildPrompt({
       title: 'T',
       steps: [createPlanStep('s')],

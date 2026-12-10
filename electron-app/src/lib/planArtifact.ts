@@ -222,26 +222,15 @@ export function planHasResearch(plan: PlanArtifact | undefined): boolean {
 }
 
 /** System hint when Approve & Build includes a research snapshot. */
-export const BUILD_WITH_RESEARCH_SYSTEM_HINT = [
-  'This turn builds an approved plan that already includes Plan-mode research (key files + digests/findings).',
-  'Prefer the attached research and coding memo digests over re-exploring — skip coding_explore, broad glob_files, and full-tree list_directory unless research is empty or a path is clearly missing.',
-  'Do not re-read whole files by default. Use a targeted range-read only when edit_code needs an exact snippet that is not already in digests/context.',
-  'Use write_file / edit_code / execute_command for real implementation work, and call update_plan_progress as you finish steps.',
-].join(' ')
+export const BUILD_WITH_RESEARCH_SYSTEM_HINT =
+  'This turn builds an approved plan that already includes Plan-mode research (key files, digests, findings). Use it instead of re-exploring; explore only when the research is empty or a path is clearly missing.'
 
-/** Team build: plan research already done — parallel workers for multi-area steps. */
-export const BUILD_WITH_TEAM_WORKERS_SYSTEM_HINT = [
-  'This is an Approve & Build turn in Team mode.',
-  'Research is already attached — skip broad re-explore.',
-  'If unfinished steps touch different folders/areas: call run_coding_workers with ≤2 path-disjoint tasks (path_prefix), then review the report (it already includes the diff and a typecheck) and update_plan_progress.',
-  'Do not grind the entire plan as a long sequential edit_code loop yourself unless steps are tiny/single-file.',
-].join(' ')
+/** Team build with research: the TEAM MODE hint already covers how to use workers. */
+export const BUILD_WITH_TEAM_WORKERS_SYSTEM_HINT =
+  'This is an Approve & Build turn in Team mode. The plan research is attached, so skip re-exploring.'
 
 /** System hint when Approve & Build has no research but is Team. */
-export const BUILD_TEAM_WORKERS_SYSTEM_HINT = [
-  'This is an Approve & Build turn in Team mode.',
-  'Partition unfinished multi-area steps into ≤2 path-disjoint run_coding_workers tasks early, then review the report (it already includes the diff and a typecheck) and update_plan_progress.',
-].join(' ')
+export const BUILD_TEAM_WORKERS_SYSTEM_HINT = 'This is an Approve & Build turn in Team mode.'
 
 /** Plan-mode tool the model fills with the plan JSON instead of writing it into its reply. */
 export const SUBMIT_PLAN_TOOL_NAME = 'submit_plan'
@@ -648,12 +637,12 @@ export function formatPlanForBuildPrompt(
     'When you finish a step, call update_plan_progress with that step_id (or 1-based step_index) before moving on. The UI only checks steps when you call this tool — file edits alone do not advance the checklist.',
     ...(teamWorkers
       ? [
-          'Team workers are available: if remaining steps span multiple folders/areas, split into ≤2 path-disjoint tasks and call run_coding_workers early (each task needs path_prefix when possible). After workers return, review their report (it already includes the diff and a typecheck), mark steps with update_plan_progress, and only patch leftovers yourself.',
+          'run_coding_workers is available for steps that span separate areas; its report already includes the diff and a typecheck.',
         ]
       : []),
     ...(hasResearch
       ? [
-          'Plan-mode research (including file digests) is attached below. Prefer it over re-exploring — skip broad coding_explore / glob_files / full-tree list_directory unless research is empty. Range-read only when you need an exact snippet for edit_code that is not already in the digests.',
+          'Plan-mode research (including file digests) is attached below; use it instead of re-exploring.',
         ]
       : []),
     '',

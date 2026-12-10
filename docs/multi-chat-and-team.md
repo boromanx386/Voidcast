@@ -44,7 +44,7 @@ Team and **Ask** do **not** offer `enter_plan_mode` (use Plan in the composer fo
 1. Options → Tools → coding tools on + project folder set  
 2. Options → **SUB** → **ENABLE_CODING_SUB_AGENT** + coding model/provider (same keys as main when using OpenCode Go / cloud)  
 3. Composer → **Team**  
-4. Ask for multi-area work; main should call `run_coding_workers` early with ≤2 path-disjoint tasks  
+4. Ask for multi-area work; main hands independent areas (≤2, non-overlapping folders) to `run_coding_workers` and does single-file or tightly coupled work itself  
 
 ---
 
