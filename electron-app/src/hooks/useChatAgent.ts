@@ -1464,6 +1464,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
                 providerOnly: cloudCfg.providerOnly,
                 custom: cloudCfg.custom,
                 opencodeSessionId: keyOf(),
+                bridgeChat: keyOf(),
                 messages: ollamaMessagesToOpenRouter(history),
                 modelOptions: turnModelOptions,
                 signal: ac.signal,

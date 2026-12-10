@@ -111,6 +111,7 @@ export async function runOpenRouterChatWithTools(
         thinkLevel: params.thinkLevel,
         providerOnly: params.providerOnly,
         opencodeSessionId: params.opencodeSessionId,
+        bridgeChat: params.opencodeSessionId,
         custom: params.custom,
       })
       return {

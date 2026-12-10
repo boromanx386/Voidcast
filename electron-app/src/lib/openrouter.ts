@@ -107,6 +107,12 @@ export type StreamOpenRouterChatParams = {
   providerOnly?: string
   /** Stable per-chat id: OpenCode Go `x-opencode-session`, and OpenRouter `session_id` sticky-routing key. */
   opencodeSessionId?: string
+  /**
+   * Chat id for the Claude Agent bridge, which keys its SDK session by chat and system prompt.
+   * Set only for the chat's own turns: a side request such as compression has one fixed system
+   * prompt, so with the chat id every compression would resume the previous one's transcript.
+   */
+  bridgeChat?: string
   /** Output cap for Anthropic `/messages` models; defaults to ANTHROPIC_DEFAULT_MAX_TOKENS. */
   maxTokens?: number
   /**
@@ -133,7 +139,7 @@ function customUpstreamHeaders(options: StreamOpenRouterChatParams): Record<stri
   const headers: Record<string, string> = { [CUSTOM_LLM_UPSTREAM_HEADER]: options.custom.upstream }
   // Only the local bridge gets the chat id: it keys SDK sessions by it, so two chats that
   // open with the same message never resume each other. Other Custom servers never see it.
-  const chat = options.opencodeSessionId?.trim()
+  const chat = options.bridgeChat?.trim()
   if (chat && isClaudeAgentBridgeUrl(options.custom.upstream)) {
     headers[CLAUDE_AGENT_BRIDGE_CHAT_HEADER] = chat.slice(0, 256)
   }
