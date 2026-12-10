@@ -257,5 +257,6 @@ export async function runOpenRouterChatWithTools(
     onEscalateToPlan: params.onEscalateToPlan,
     onDebugEvent: params.onDebugEvent,
     onTranscript: params.onTranscript,
+    onRecalledImageDigest: params.onRecalledImageDigest,
   })
 }

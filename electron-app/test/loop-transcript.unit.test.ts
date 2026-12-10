@@ -242,3 +242,47 @@ describe('runSharedToolLoop transcript', () => {
     expect(initial[0].content).toBe('sys https://keep.example/a')
   })
 })
+
+describe('runSharedToolLoop recalled image at the end of a turn', () => {
+  type Msg = { role: string; content: string; images?: string[] }
+  type Call = { id: string }
+
+  it('hands back the digest version of an image the turn ended on', async () => {
+    const reported: Array<{ index: number; message: Msg }> = []
+    let round = 0
+    const messages: Msg[] = [{ role: 'user', content: 'look at the old screenshot' }]
+    await runSharedToolLoop<Msg, Call>({
+      initialMessages: messages,
+      maxToolRounds: 3,
+      maxRequiredToolReprompts: 0,
+      mustCallTool: false,
+      streamRound: async () =>
+        round++ === 0
+          ? { content: '', thinking: '', toolCalls: [{ id: 'c1' }] }
+          : { content: 'It shows a red error banner.', thinking: '', toolCalls: [] },
+      toSharedToolCalls: (calls) =>
+        calls.map((c) => ({ name: 'image_recall', argsRaw: {}, raw: c })),
+      appendAssistantWithToolCalls: ({ messages: m, content }) => {
+        m.push({ role: 'assistant', content })
+      },
+      appendToolResult: ({ messages: m, result }) => {
+        m.push({ role: 'tool', content: result })
+      },
+      appendToolRequiredReprompt: () => {},
+      executeToolCall: async () => 'recalled',
+      collectRecalledImages: () => [
+        { base64: 'AAAA', mime: 'image/png', digest: 'screenshot.png' },
+      ],
+      appendRuntimeRecalledImages: (m, imgs) => {
+        m.push({ role: 'user', content: 'Recalled image', images: imgs.map((i) => i.base64) })
+      },
+      onDelta: () => {},
+      onRecalledImageDigest: (index, message) => reported.push({ index, message }),
+    })
+    expect(reported).toHaveLength(1)
+    expect(reported[0].index).toBe(3)
+    expect(reported[0].message.images ?? []).toEqual([])
+    expect(reported[0].message.content).toContain('screenshot.png')
+    expect(reported[0].message.content).toContain('red error banner')
+  })
+})

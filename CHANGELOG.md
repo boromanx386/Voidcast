@@ -10,7 +10,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **Later turns see what earlier turns read**: the agent used to start every turn with only a short record of the tools it had used before, so after "continue" it read the same files and ran the same searches again. Earlier turns now go back to the model as they were sent, tool calls, results and the reasoning between rounds included, which also keeps the provider's prompt cache warm from one turn to the next. While the request fits in half the context window every turn goes back whole; past that the oldest turns fall back to the tool record first. A stopped or failed turn now keeps its tool rounds and its tool record too, so "continue" picks up where it stopped.
+- **Later turns see what earlier turns read**: the agent used to start every turn with only a short record of the tools it had used before, so after "continue" it read the same files and ran the same searches again. Earlier turns now go back to the model as they were sent, tool calls, results and the reasoning between rounds included, which also keeps the provider's prompt cache warm from one turn to the next. While the request fits in half the context window every turn goes back whole; past that the oldest turns fall back to the tool record first. A stopped or failed turn now keeps its tool rounds and its tool record too, so "continue" picks up where it stopped. An image the model looked at with `image_recall` goes back as its description and the model's notes on it, even when the turn ended right after the model saw it.
 
 ### Fixed
 

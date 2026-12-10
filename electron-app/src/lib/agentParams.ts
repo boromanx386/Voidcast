@@ -51,6 +51,8 @@ export interface ChatWithToolsCommonParams {
    * rounds start at `initialLength - 1` (the as-sent user message). Copy what you keep.
    */
   onTranscript?: (messages: readonly unknown[], initialLength: number) => void
+  /** See SharedToolLoopParams.onRecalledImageDigest. */
+  onRecalledImageDigest?: (index: number, message: unknown) => void
   ttsBaseUrl: string
   signal?: AbortSignal
   onDelta: (fullText: string) => void

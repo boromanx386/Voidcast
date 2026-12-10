@@ -1075,6 +1075,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
       let turnTools: TurnToolUse[] = []
       // This turn as sent, for replay in later turns; copied because the loop keeps mutating.
       let sentTranscript: unknown[] | null = null
+      let sentTranscriptStart = 0
       const transcriptFormat = resolveCloudLlmChatConfig(turnSettings) ? 'openrouter' : 'ollama'
       let turnRecordsSaved = false
       const saveTurnRecords = () => {
@@ -1117,9 +1118,16 @@ export function useChatAgent(deps: UseChatAgentDeps) {
           const commonToolParams = {
             initialMessages: history,
             onTranscript: (messages: readonly unknown[], initialLength: number) => {
+              sentTranscriptStart = Math.max(0, initialLength - 1)
               sentTranscript = JSON.parse(
-                JSON.stringify(messages.slice(Math.max(0, initialLength - 1))),
+                JSON.stringify(messages.slice(sentTranscriptStart)),
               ) as unknown[]
+            },
+            onRecalledImageDigest: (index: number, message: unknown) => {
+              const at = index - sentTranscriptStart
+              if (sentTranscript && at >= 0 && at < sentTranscript.length) {
+                sentTranscript[at] = message
+              }
             },
             rawUserText: text,
             modelOptions: turnModelOptions,

@@ -245,6 +245,11 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
    * replay in later turns. Copy what you keep: the loop goes on mutating this array.
    */
   onTranscript?: (messages: readonly TMessage[], initialLength: number) => void
+  /**
+   * A recalled image the turn ended on: it was sent with its pixels and never swapped for
+   * its digest. `message` is the digest version of `messages[index]`, for the stored replay.
+   */
+  onRecalledImageDigest?: (index: number, message: TMessage) => void
   onNoToolCalls?: (ctx: {
     round: number
     messages: TMessage[]
@@ -427,6 +432,23 @@ export async function runSharedToolLoop<
     /** The model's own notes from the round that saw the pixels. */
     notes?: string
   }> = []
+  const recalledImageDigest = (rec: { digest?: string; notes?: string }): string | undefined =>
+    rec.notes
+      ? `${rec.digest ?? RECALLED_IMAGE_PLACEHOLDER}\nYour notes from the round you saw it: ${rec.notes}`
+      : rec.digest
+  // The replay keeps the digest the next round would have swapped in, not a generic note.
+  const reportUnclearedRecalledImages = (): void => {
+    if (!params.onRecalledImageDigest) return
+    for (const rec of recalledImageRecords) {
+      if (rec.cleared || !messages[rec.index]) continue
+      const copy = JSON.parse(JSON.stringify(messages[rec.index])) as TMessage
+      stripRecalledImagePayload(
+        copy as { content?: unknown; images?: unknown[] },
+        recalledImageDigest(rec),
+      )
+      params.onRecalledImageDigest(rec.index, copy)
+    }
+  }
   /** Position of the current working-set message, -1 when none is in context. */
   let workingSetIndex = -1
   /** How many streamRound calls may carry raw recalled-image base64 (1 = ephemeral). */
@@ -496,10 +518,7 @@ export async function runSharedToolLoop<
         if (rec.cleared) continue
         if (round - rec.round <= keepRecalledImageRounds) continue
         const msg = messages[rec.index] as { content?: unknown; images?: unknown[] } | undefined
-        const digest = rec.notes
-          ? `${rec.digest ?? RECALLED_IMAGE_PLACEHOLDER}\nYour notes from the round you saw it: ${rec.notes}`
-          : rec.digest
-        if (msg) stripRecalledImagePayload(msg, digest)
+        if (msg) stripRecalledImagePayload(msg, recalledImageDigest(rec))
         rec.cleared = true
         debug({ t: 'image-stripped', round, fromRound: rec.round })
       }
@@ -678,6 +697,7 @@ export async function runSharedToolLoop<
       if (params.mustCallTool && !hasExecutedToolInTurn) {
         throw new Error('Tool-required request was answered without invoking any tool.')
       }
+      reportUnclearedRecalledImages()
       return { content: lastAssistantText || content, usage: finalUsage() }
     }
 
@@ -722,6 +742,7 @@ export async function runSharedToolLoop<
       params.onEscalateToPlan?.({ messages })
       // Keep the pre-escalation draft instead of discarding it: the UI can show it
       // as a "plan handoff" note rather than making the answer vanish.
+      reportUnclearedRecalledImages()
       return { content: lastAssistantText || content, usage: finalUsage() }
     }
 
@@ -747,6 +768,7 @@ export async function runSharedToolLoop<
       params.onToolResult?.({ name: 'submit_plan', result, args: parseArgs(shared.argsRaw) })
       params.onToolPhase?.(null)
       if (/^\s*error\s*:/i.test(result.trim())) continue
+      reportUnclearedRecalledImages()
       return { content: lastAssistantText || content, usage: finalUsage() }
     }
 
@@ -903,5 +925,6 @@ export async function runSharedToolLoop<
     }
   }
 
+  reportUnclearedRecalledImages()
   return { content: lastAssistantText, usage: finalUsage() }
 }
