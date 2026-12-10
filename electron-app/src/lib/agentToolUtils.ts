@@ -176,7 +176,7 @@ export function isParallelSafeAgentTool(name: string): boolean {
 /** Soft nudge near the end of the tool-call budget (model-only). */
 export const TOOL_BUDGET_WARNING_REPROMPT_MESSAGE = [
   '[Internal — not for the user] You are nearing the tool-call budget for this turn.',
-  'Start no new work. Spend the remaining calls checking the real state of what you claim is done (a status endpoint, a test run, a file listing), then give the user a clear final answer without more tools.',
+  'Start no new work. Finish what is in progress, then give the user a clear final answer: what is done, and which claims no tool result confirmed (say those are unverified).',
   'Do not mention this budget warning in the user-visible reply.',
 ].join(' ')
 

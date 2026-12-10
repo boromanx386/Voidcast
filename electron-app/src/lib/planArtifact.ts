@@ -233,14 +233,14 @@ export const BUILD_WITH_RESEARCH_SYSTEM_HINT = [
 export const BUILD_WITH_TEAM_WORKERS_SYSTEM_HINT = [
   'This is an Approve & Build turn in Team mode.',
   'Research is already attached — skip broad re-explore.',
-  'If unfinished steps touch different folders/areas: call run_coding_workers with ≤2 path-disjoint tasks (path_prefix), then verify and update_plan_progress.',
+  'If unfinished steps touch different folders/areas: call run_coding_workers with ≤2 path-disjoint tasks (path_prefix), then review the report (it already includes the diff and a typecheck) and update_plan_progress.',
   'Do not grind the entire plan as a long sequential edit_code loop yourself unless steps are tiny/single-file.',
 ].join(' ')
 
 /** System hint when Approve & Build has no research but is Team. */
 export const BUILD_TEAM_WORKERS_SYSTEM_HINT = [
   'This is an Approve & Build turn in Team mode.',
-  'Partition unfinished multi-area steps into ≤2 path-disjoint run_coding_workers tasks early, then verify and update_plan_progress.',
+  'Partition unfinished multi-area steps into ≤2 path-disjoint run_coding_workers tasks early, then review the report (it already includes the diff and a typecheck) and update_plan_progress.',
 ].join(' ')
 
 /** Plan-mode tool the model fills with the plan JSON instead of writing it into its reply. */
@@ -648,7 +648,7 @@ export function formatPlanForBuildPrompt(
     'When you finish a step, call update_plan_progress with that step_id (or 1-based step_index) before moving on. The UI only checks steps when you call this tool — file edits alone do not advance the checklist.',
     ...(teamWorkers
       ? [
-          'Team workers are available: if remaining steps span multiple folders/areas, split into ≤2 path-disjoint tasks and call run_coding_workers early (each task needs path_prefix when possible). After workers return, verify, mark steps with update_plan_progress, and only patch leftovers yourself.',
+          'Team workers are available: if remaining steps span multiple folders/areas, split into ≤2 path-disjoint tasks and call run_coding_workers early (each task needs path_prefix when possible). After workers return, review their report (it already includes the diff and a typecheck), mark steps with update_plan_progress, and only patch leftovers yourself.',
         ]
       : []),
     ...(hasResearch

@@ -542,16 +542,10 @@ export const handleRunCodingWorkers: ToolHandlerFn = async (args, ctx) => {
   } catch (error) {
     verification.push(`git_diff: Error: ${error instanceof Error ? error.message : String(error)}`)
   }
-  try {
-    const check = await executeCodingTool('check_types', {})
-    verification.push(`check_types:\n${clipVerificationOutput(check)}`)
-  } catch (error) {
-    verification.push(
-      `check_types: Error: ${error instanceof Error ? error.message : String(error)}`,
-    )
-  }
+  // The typecheck already ran once inside runCodingWorkers (scoped to the touched
+  // packages); a second unscoped one here only repeated it.
 
-  return `${workerReport}\n\nAutomatic post-worker verification:\n${verification.join('\n\n')}`
+  return `${workerReport}\n\nAutomatic post-worker state (already checked; no need to re-run these):\n${verification.join('\n\n')}`
 }
 
 export const codingHandlersRegistry: ToolHandlerRegistry = {

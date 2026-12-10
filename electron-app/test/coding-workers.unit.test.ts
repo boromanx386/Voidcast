@@ -22,6 +22,7 @@ import {
   normalizeWorkerPathKey,
   parseCodingWorkerTasks,
   pathFromWorkerToolArgs,
+  formatBatchTypeCheck,
   releaseWorkerFileLocks,
   runWorkerTypeCheck,
   shellRedirectConflictsWithLock,
@@ -547,6 +548,22 @@ describe('runWorkerTypeCheck', () => {
     const res = await runWorkerTypeCheck([], exec)
     expect(res).toEqual({ verified: [], failures: [] })
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('formatBatchTypeCheck', () => {
+  it('lists every verdict of the single post-batch check', () => {
+    expect(
+      formatBatchTypeCheck({
+        verified: ['check_types: clean (electron-app)'],
+        failures: ['check_types: 2 error(s) in tts-server'],
+      }),
+    ).toBe(
+      'Typecheck after all workers: check_types: clean (electron-app); check_types: 2 error(s) in tts-server',
+    )
+    expect(formatBatchTypeCheck({ verified: [], failures: [] })).toBe(
+      'Typecheck after all workers: nothing to check',
+    )
   })
 })
 

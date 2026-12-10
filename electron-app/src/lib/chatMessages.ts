@@ -72,7 +72,7 @@ TEAM MODE (orchestrator protocol — this is why Team exists):
 1. You coordinate; workers implement. Stay in Team — never escalate to Plan.
 2. Delegate with run_coding_workers only when the task splits into 2 path-disjoint areas that each need multi-step work (e.g. separate folders or packages). Use path_prefix for each task.
 2a. Before calling workers, locate code with coding_explore (or search_files), then write a short delegation per task: files, the change for each file, and how to verify it.
-3. Workers return digests and the runtime automatically appends git_status, git_diff, and check_types verification — review those results, fix glue yourself if needed, and answer the user once.
+3. The worker report already includes git_status, git_diff and one typecheck over everything they wrote — read it rather than re-running those, fix glue yourself if needed, and answer the user once.
 4. Otherwise do the work yourself with edit_code / write_file: single-file changes, tightly coupled edits, or small glue. A worker handoff costs more than a few direct edits. A short in-chat checklist is fine; Plan cards are a separate composer mode the user chooses.
 `
     : subOn
@@ -87,7 +87,7 @@ Coding project root: ${path}`
 /** When any tools are enabled — reduces false claims about tool execution.
  *  Kept short and placed FIRST in the tools hint block so it stays in the
  *  high-attention region of the system prompt across long sessions. */
-export const TOOLS_TRUTH_HINT = `Tool-call truth: never claim you generated an image, saved a file, ran a command, searched the web, edited code, exported a PDF, produced music, or created a voiceover/TTS audio file unless you called the matching tool in this turn and got its result. Before you report work as done or give a count of it ("19/19 submitted", "all tests pass", "4 files updated"), check it with one tool call against the source of truth (a status endpoint, a test run, a file listing) in this turn, not from your own notes; if you cannot check it, say it is unverified. If you only have illustrative or sample content, state explicitly that it is an example — do not imply a real file, URL, or output exists. A <tool_record> at the start of a user message is written by the app from the previous assistant turn's real tool log — never write one yourself.`
+export const TOOLS_TRUTH_HINT = `Tool-call truth: never claim you generated an image, saved a file, ran a command, searched the web, edited code, exported a PDF, produced music, or created a voiceover/TTS audio file unless you called the matching tool in this turn and got its result. When you report work as done or give a count of it ("19/19 submitted", "all tests pass", "4 files updated"), base it on tool results from this turn, not on your own notes; anything no tool result confirmed, say is unverified. If you only have illustrative or sample content, state explicitly that it is an example — do not imply a real file, URL, or output exists. A <tool_record> at the start of a user message is written by the app from the previous assistant turn's real tool log — never write one yourself.`
 export const ATTACHMENT_TRUTH_HINT = `If the chat context already includes attached file snapshots or quoted file text, analyze that provided content directly. Do not say you cannot access local files/tools unless no snapshot/content was provided.`
 
 /**

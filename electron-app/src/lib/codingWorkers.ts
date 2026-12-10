@@ -339,10 +339,23 @@ export function synthesizeWorkerDigest(opts: {
   return lines.join('\n').slice(0, 2500)
 }
 
+/** Verdict lines of the batch typecheck as appended to the workers report. */
+export function formatBatchTypeCheck(check: WorkerTypeCheckResult): string {
+  const verdicts = [...check.verified, ...check.failures, ...(check.skipped ?? [])]
+  return `Typecheck after all workers: ${verdicts.length > 0 ? verdicts.join('; ') : 'nothing to check'}`
+}
+
+function emitBatchEvent(
+  ui: SubAgentUiCallbacks | undefined,
+  text: string,
+  level: 'info' | 'ok' | 'err',
+): void {
+  ui?.onCodingEvent?.({ text, level })
+}
+
 /**
- * Per-worker digest as the main agent sees it: model prose capped and the
- * typecheck reduced to its verdict lines. Raw `check_types` output is not
- * included — main runs its own post-worker check when it wants diagnostics.
+ * Per-worker digest as the main agent sees it: model prose capped plus any
+ * verdict lines. Raw `check_types` output is not included.
  */
 export function formatWorkerDigest(opts: {
   workerLabel: string
@@ -890,7 +903,7 @@ async function runOneCodingWorker(opts: WorkerRunOpts): Promise<WorkerRunResult>
     } else if (wroteNothing) {
       stopReason += ' — no files were written or edited'
     }
-    stopReason += '; main agent should verify with git_diff / read_file.'
+    stopReason += '; see the git_diff after the report for what it changed.'
     const digestBody =
       body.trim() ||
       synthesizeWorkerDigest({ goal, pathPrefix, notes, toolTrail, mutatedPaths, stopReason })
@@ -1166,22 +1179,9 @@ async function runOneCodingWorker(opts: WorkerRunOpts): Promise<WorkerRunResult>
       },
       trimToolResultForLlm: (_name, toolResult) => toolResult,
     })
-    // Verify once at the end (was: a full tsc after every write/edit). A failed
-    // check lands in the structured report; the main agent still runs its own
-    // post-worker check_types pass over the whole turn.
-    let verification: WorkerTypeCheckResult = { verified: [], failures: [] }
-    try {
-      verification = await runWorkerTypeCheck(mutatedPaths, opts.executeTool)
-      for (const ok of verification.verified) emitEvent(`${opts.workerLabel} ${ok}`, 'ok')
-      for (const failed of verification.failures) emitEvent(`${opts.workerLabel} ${failed}`, 'err')
-      for (const note of verification.skipped ?? [])
-        emitEvent(`${opts.workerLabel} ${note}`, 'info')
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error)
-      verification = { verified: [], failures: [`check_types failed: ${msg}`] }
-      emitEvent(`${opts.workerLabel} check_types failed: ${msg}`, 'err')
-    }
-    return finishWith(result.content, verification)
+    // No typecheck here: a sibling may still be mid-edit, so a per-worker check can
+    // report its half-done errors. runCodingWorkers checks once after all settle.
+    return finishWith(result.content, { verified: [], failures: [] })
   } finally {
     releaseWorkerFileLocks(opts.fileLocks, opts.workerId)
   }
@@ -1323,7 +1323,23 @@ export async function runCodingWorkers(opts: RunCodingWorkersOpts): Promise<stri
     }
   }
 
-  const withStructured = buildCodingWorkersReport(settled)
+  let withStructured = buildCodingWorkersReport(settled)
+  // The one typecheck of the batch, over everything any worker wrote, once the
+  // tree is in its combined final state. A stopped turn skips it.
+  const touched = settled.flatMap((s) => s.mutations.map((m) => m.path))
+  if (touched.length > 0 && !opts.signal?.aborted) {
+    let check: WorkerTypeCheckResult
+    try {
+      check = await runWorkerTypeCheck(touched, opts.executeTool)
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error)
+      check = { verified: [], failures: [`check_types failed: ${msg}`] }
+    }
+    for (const ok of check.verified) emitBatchEvent(opts.ui, ok, 'ok')
+    for (const failed of check.failures) emitBatchEvent(opts.ui, failed, 'err')
+    for (const note of check.skipped ?? []) emitBatchEvent(opts.ui, note, 'info')
+    withStructured += `\n\n${formatBatchTypeCheck(check)}`
+  }
   opts.ui?.onCodingDone?.(
     withStructured.length > 4000 ? `${withStructured.slice(0, 4000)}…` : withStructured,
   )

@@ -11,10 +11,12 @@ describe('tool budget wrap-up prompts', () => {
     expect(TOOL_BUDGET_WARNING_REPROMPT_MESSAGE).toMatch(/Do not mention this budget warning/i)
   })
 
-  // A wrap-up written from memory reported 13 of 19 submissions as 19/19.
-  it('warning and wrap-up ask to verify claims against the real state', () => {
+  // A wrap-up written from memory reported 13 of 19 submissions as 19/19. The fix is
+  // honesty about what no tool result confirmed, not extra checking calls.
+  it('warning and wrap-up ask to flag unconfirmed claims as unverified', () => {
     expect(TOOL_BUDGET_WARNING_REPROMPT_MESSAGE).toMatch(/Start no new work/i)
-    expect(TOOL_BUDGET_WARNING_REPROMPT_MESSAGE).toMatch(/checking the real state/i)
+    expect(TOOL_BUDGET_WARNING_REPROMPT_MESSAGE).toMatch(/unverified/i)
+    expect(TOOL_BUDGET_WARNING_REPROMPT_MESSAGE).not.toMatch(/remaining calls checking/i)
     expect(TOOL_BUDGET_EXHAUSTED_REPROMPT_MESSAGE).toMatch(/unverified/i)
   })
 
