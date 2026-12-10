@@ -7,6 +7,12 @@ export type CodingCommandMemo = {
   snippet: string
 }
 
+export type CodingTurnSummaryCoverage = {
+  assistantMessageId: string
+  filePaths: string[]
+  commandSummaries: string[]
+}
+
 export type CodingContextMemo = {
   projectPath: string
   lastDirectory: string
@@ -20,6 +26,7 @@ export type CodingContextMemo = {
    * Session-scoped — not written to the project localStorage snapshot.
    */
   lastTurnSummary: string
+  lastTurnSummaryCoverage?: CodingTurnSummaryCoverage
   /**
    * Structural digests of recently read/outlined files (cross-turn).
    * Session-scoped — not written to the project localStorage snapshot.
@@ -462,13 +469,25 @@ function uniqueDetails(
  * Build a compact next-prompt digest from this turn's tool events + a short reply note.
  * Empty string when nothing actionable happened.
  */
-export function buildCodingTurnSummary(params: {
+export function buildCodingTurnSummary(params: CodingTurnSummaryParams): string {
+  return buildCodingTurnSummaryDetails(params).text
+}
+
+type CodingTurnSummaryParams = {
   userGoal: string
   log: CodingTurnLog
   assistantReply?: string
-}): string {
+}
+
+export function buildCodingTurnSummaryDetails(params: CodingTurnSummaryParams): {
+  text: string
+  filePaths: string[]
+  commandSummaries: string[]
+} {
   const { log } = params
-  if (log.events.length === 0) return ''
+  const filePaths: string[] = []
+  const commandSummaries: string[] = []
+  if (log.events.length === 0) return { text: '', filePaths, commandSummaries }
 
   const evidence = summarizeCodingTurnEvidence(log)
   const edits = uniqueDetails(log.events, 'edit', 10)
@@ -496,22 +515,28 @@ export function buildCodingTurnSummary(params: {
       gitMutations.length >
     0
   if (!hasSignal && searches.length === 0 && explores.length === 0 && symbols.length === 0) {
-    return ''
+    return { text: '', filePaths, commandSummaries }
   }
 
   const goal = params.userGoal.trim().replace(/\s+/g, ' ').slice(0, 160)
   const lines: string[] = ['Last coding turn:']
   if (goal) lines.push(`Goal: ${goal}`)
 
+  const addDetail = (line: string, detail: string, entries: string[]) => {
+    lines.push(line)
+    // A line cut by the summary budget is not a replacement for the record.
+    if (lines.join('\n').length <= CODING_TURN_SUMMARY_MAX_CHARS) entries.push(detail)
+  }
+
   if (edits.length || writes.length || workers.length) {
     lines.push('Changed:')
-    for (const e of edits) lines.push(`- edited ${e}`)
-    for (const w of writes) lines.push(`- wrote ${w}`)
+    for (const e of edits) addDetail(`- edited ${e}`, e, filePaths)
+    for (const w of writes) addDetail(`- wrote ${w}`, w, filePaths)
     for (const w of workers) lines.push(`- workers ${w}`)
   }
   if (commands.length) {
     lines.push('Commands:')
-    for (const c of commands) lines.push(`- ${c}`)
+    for (const c of commands) addDetail(`- ${c}`, c, commandSummaries)
   }
   if (gitMutations.length) {
     lines.push('Git:')
@@ -545,7 +570,11 @@ export function buildCodingTurnSummary(params: {
   if (evidence.hadRepoAction) {
     lines.push('Continue from this state; do not redo completed edits unless asked.')
   }
-  return lines.join('\n').slice(0, CODING_TURN_SUMMARY_MAX_CHARS)
+  return {
+    text: lines.join('\n').slice(0, CODING_TURN_SUMMARY_MAX_CHARS),
+    filePaths,
+    commandSummaries,
+  }
 }
 
 /** User-visible one-line summary for coding turn evidence badge. */
@@ -725,6 +754,21 @@ function normalizeCommandEntry(raw: unknown): CodingCommandMemo | null {
   }
 }
 
+function normalizeSummaryCoverage(raw: unknown): CodingTurnSummaryCoverage | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const { assistantMessageId, filePaths, commandSummaries } =
+    raw as Partial<CodingTurnSummaryCoverage>
+  if (typeof assistantMessageId !== 'string' || !assistantMessageId.trim()) return undefined
+  if (!Array.isArray(filePaths) || !Array.isArray(commandSummaries)) return undefined
+  return {
+    assistantMessageId,
+    filePaths: filePaths.filter((item) => typeof item === 'string').slice(0, 18),
+    commandSummaries: commandSummaries
+      .filter((item) => typeof item === 'string')
+      .slice(0, EVIDENCE_MAX_COMMANDS),
+  }
+}
+
 export function normalizeCodingContextMemo(raw: unknown, projectPath: string): CodingContextMemo {
   const base = emptyCodingContextMemo(projectPath)
   if (!raw || typeof raw !== 'object') return base
@@ -764,6 +808,12 @@ export function normalizeCodingContextMemo(raw: unknown, projectPath: string): C
       typeof r.lastTurnSummary === 'string'
         ? r.lastTurnSummary.trim().slice(0, CODING_TURN_SUMMARY_MAX_CHARS)
         : '',
+    lastTurnSummaryCoverage:
+      typeof r.lastTurnSummary === 'string' &&
+      r.lastTurnSummary.length <= CODING_TURN_SUMMARY_MAX_CHARS &&
+      r.lastTurnSummary.trim()
+        ? normalizeSummaryCoverage(r.lastTurnSummaryCoverage)
+        : undefined,
     recentFileDigests: Array.isArray(r.recentFileDigests)
       ? r.recentFileDigests
           .filter(
@@ -878,8 +928,17 @@ export function isCodingToolFailure(toolName: string, result: string): boolean {
  * failures from earlier turns were fixed since or are stale, and kept steering the
  * model away from things that work.
  */
-export function applyTurnSummary(memo: CodingContextMemo, summary: string): CodingContextMemo {
-  return { ...memo, lastTurnSummary: summary, recentFailures: [] }
+export function applyTurnSummary(
+  memo: CodingContextMemo,
+  summary: string,
+  coverage?: CodingTurnSummaryCoverage,
+): CodingContextMemo {
+  return {
+    ...memo,
+    lastTurnSummary: summary,
+    lastTurnSummaryCoverage: coverage,
+    recentFailures: [],
+  }
 }
 
 /** Path part of a recentFiles entry such as "src/a.ts (edited lines 3-9)". */

@@ -3,6 +3,8 @@ import {
   applyTurnSummary,
   buildCodingMemoHint,
   buildCodingTurnSummary,
+  buildCodingTurnSummaryDetails,
+  summarizeCodingTurnEvidence,
   dropMemoPaths,
   emptyCodingContextMemo,
   findGoneMemoPaths,
@@ -12,6 +14,7 @@ import {
   recordCodingToolInTurnLog,
   CODING_TURN_SUMMARY_MAX_CHARS,
 } from '../src/lib/codingContextMemo'
+import { formatTurnToolRecord } from '../src/lib/turnToolRecord'
 
 describe('recordCodingToolInTurnLog', () => {
   it('records successful edits and skips reads', () => {
@@ -230,5 +233,43 @@ describe('memo hygiene', () => {
     const next = dropMemoPaths(memo, gone)
     expect(next.recentFiles).toEqual(['src/kept.ts'])
     expect(next.recentFileDigests.map((d) => d.path)).toEqual(['src/kept.ts'])
+  })
+})
+
+describe('coding summary coverage', () => {
+  it('retains a clipped command and its outcome in the tool record', () => {
+    let log = emptyCodingTurnLog()
+    for (let i = 0; i < 7; i++) {
+      const path = `src/${i}-${'a'.repeat(180)}.ts`
+      log = recordCodingToolInTurnLog(log, 'write_file', { path }, `Saved ${path}`)
+    }
+    log = recordCodingToolInTurnLog(
+      log,
+      'execute_command',
+      { command: 'echo first' },
+      '$ echo first\nfirst\n[exit 0]',
+    )
+    log = recordCodingToolInTurnLog(
+      log,
+      'execute_command',
+      { command: 'npm test' },
+      `$ npm test
+${'failure '.repeat(40)}
+[exit 1]`,
+    )
+    const { text, ...entries } = buildCodingTurnSummaryDetails({ userGoal: 'x'.repeat(160), log })
+    const coverage = { assistantMessageId: 'a', ...entries }
+    const memo = applyTurnSummary(emptyCodingContextMemo('/project'), text, coverage)
+    const restored = normalizeCodingContextMemo(JSON.parse(JSON.stringify(memo)), '/project')
+    expect(restored.lastTurnSummaryCoverage).toEqual(coverage)
+    expect(text).toHaveLength(CODING_TURN_SUMMARY_MAX_CHARS)
+    expect(entries.commandSummaries).toEqual([expect.stringContaining('echo first → OK:')])
+    const record = formatTurnToolRecord(
+      { id: 'a', codingTurnEvidence: summarizeCodingTurnEvidence(log) },
+      restored.lastTurnSummaryCoverage,
+    )
+    expect(record).not.toContain('echo first')
+    expect(record).toContain('npm test → FAIL:')
+    expect(record).toContain('[exit 1]')
   })
 })

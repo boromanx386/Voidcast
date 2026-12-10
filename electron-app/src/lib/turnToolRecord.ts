@@ -1,4 +1,5 @@
 import type { TurnToolUse, UiMessage } from '@/types/chat'
+import type { CodingTurnSummaryCoverage } from '@/lib/codingContextMemo'
 import { isFailedExecuteCommandStatus } from '@/lib/codingCommandStream'
 
 /**
@@ -72,7 +73,8 @@ type CodingEvidence = NonNullable<UiMessage['codingTurnEvidence']>
  * copies that. Returns '' when the message has no record (older messages, no tools offered).
  */
 export function formatTurnToolRecord(
-  m: Pick<UiMessage, 'turnTools' | 'codingTurnEvidence'>,
+  m: Pick<UiMessage, 'turnTools' | 'codingTurnEvidence'> & Partial<Pick<UiMessage, 'id'>>,
+  summaryCoverage?: CodingTurnSummaryCoverage,
 ): string {
   const tools = m.turnTools
   const ev = m.codingTurnEvidence
@@ -86,7 +88,8 @@ export function formatTurnToolRecord(
         : `Tools called: ${tools.map(formatToolUse).join(', ')}.`,
     )
   }
-  if (ev) parts.push(formatCodingPart(ev, Boolean(tools)))
+  const coverage = summaryCoverage?.assistantMessageId === m.id ? summaryCoverage : undefined
+  if (ev) parts.push(formatCodingPart(ev, Boolean(tools), coverage))
   return `<tool_record>Previous assistant turn, from the app's tool log: ${parts.filter(Boolean).join(' ')}</tool_record>`
 }
 
@@ -99,7 +102,11 @@ function formatToolUse(t: TurnToolUse): string {
   return `${t.name}${count}${failed}${sources}`
 }
 
-function formatCodingPart(ev: CodingEvidence, haveToolList: boolean): string {
+function formatCodingPart(
+  ev: CodingEvidence,
+  haveToolList: boolean,
+  coverage?: CodingTurnSummaryCoverage,
+): string {
   if (!ev.hadRepoAction) {
     // Messages from before turnTools only know about coding tools.
     if (haveToolList) return 'Nothing in the project changed.'
@@ -108,8 +115,12 @@ function formatCodingPart(ev: CodingEvidence, haveToolList: boolean): string {
       : 'No coding tools were called; nothing in the project changed.'
   }
   const parts: string[] = []
-  if (ev.filePaths?.length) parts.push(`files changed: ${ev.filePaths.join(', ')}`)
-  if (ev.commandSummaries?.length) parts.push(`commands run: ${ev.commandSummaries.join(' | ')}`)
+  const filePaths = ev.filePaths?.filter((entry) => !coverage?.filePaths.includes(entry))
+  const commands = ev.commandSummaries?.filter(
+    (entry) => !coverage?.commandSummaries.includes(entry),
+  )
+  if (filePaths?.length) parts.push(`files changed: ${filePaths.join(', ')}`)
+  if (commands?.length) parts.push(`commands run: ${commands.join(' | ')}`)
   if (ev.gitSummaries?.length) parts.push(`git: ${ev.gitSummaries.join(' | ')}`)
   return parts.length ? `Project: ${parts.join('; ')}.` : ''
 }

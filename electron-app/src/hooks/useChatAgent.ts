@@ -25,6 +25,7 @@ import type { CodingContextMemo, CodingFileCache } from '@/lib/codingContextMemo
 import {
   applyTurnSummary,
   buildCodingTurnSummary,
+  buildCodingTurnSummaryDetails,
   buildPlanHandoffContextHint,
   buildPlanHandoffUiDraftContent,
   dropMemoPaths,
@@ -1548,13 +1549,15 @@ export function useChatAgent(deps: UseChatAgentDeps) {
         }
 
         if (turnSettings.toolsEnabled.coding && turnLogMutable.events.length > 0) {
-          const summary = buildCodingTurnSummary({
+          const { text: summary, ...coverage } = buildCodingTurnSummaryDetails({
             userGoal: text,
             log: turnLogMutable,
             assistantReply: replyText,
           })
           if (summary) {
-            applyCodingMemo((prev) => applyTurnSummary(prev, summary))
+            applyCodingMemo((prev) =>
+              applyTurnSummary(prev, summary, { assistantMessageId: asstId, ...coverage }),
+            )
           }
           // A file deleted this turn (git rm, rm) otherwise keeps its digest in every
           // later prompt, inviting reads and edits of a path that is gone.

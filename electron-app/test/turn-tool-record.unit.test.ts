@@ -1,4 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildAgentTurnContext } from '../src/lib/buildAgentTurnContext'
+import {
+  applyTurnSummary,
+  buildCodingTurnSummaryDetails,
+  emptyCodingContextMemo,
+  summarizeCodingTurnEvidence,
+} from '../src/lib/codingContextMemo'
+import { defaults } from '../src/lib/settings'
+import type { UiMessage } from '../src/types/chat'
 import { formatTurnToolRecord, recordTurnToolUse } from '../src/lib/turnToolRecord'
 
 const noRepo = {
@@ -120,5 +129,99 @@ describe('formatTurnToolRecord', () => {
     expect(formatTurnToolRecord({ codingTurnEvidence: noRepo })).toBe(
       "<tool_record>Previous assistant turn, from the app's tool log: No coding tools were called; nothing in the project changed.</tool_record>",
     )
+  })
+})
+
+describe('tool record in the next model request', () => {
+  beforeEach(() => vi.stubGlobal('window', {}))
+  afterEach(() => vi.unstubAllGlobals())
+
+  const project = '/project'
+  const edit = 'src/a.ts (lines 3-4)'
+  const command = 'npm test → OK: 15 passed'
+  const log = {
+    events: [
+      { kind: 'edit', detail: edit },
+      { kind: 'command', detail: command },
+      { kind: 'git', detail: 'git_restore src/b.ts' },
+    ],
+  } as const
+  const turnLog = { events: [...log.events] }
+  const { text, ...coverage } = buildCodingTurnSummaryDetails({ userGoal: 'test', log: turnLog })
+  const memo = applyTurnSummary(emptyCodingContextMemo(project), text, {
+    assistantMessageId: 'coding',
+    ...coverage,
+  })
+  const assistant: UiMessage = {
+    id: 'coding',
+    role: 'assistant',
+    content: 'Done',
+    codingTurnEvidence: summarizeCodingTurnEvidence(turnLog),
+    turnTools: [
+      { name: 'edit_code', calls: 1, failed: 0 },
+      { name: 'execute_command', calls: 2, failed: 1 },
+      { name: 'web_search', calls: 1, failed: 0, sources: ['Electron docs'] },
+    ],
+  }
+
+  async function request(previous: UiMessage, codingContextMemo = memo, coding = true) {
+    const { history } = await buildAgentTurnContext({
+      settings: {
+        ...defaults,
+        skillsEnabled: false,
+        mcpEnabled: false,
+        toolsEnabled: { ...defaults.toolsEnabled, coding },
+      },
+      activeHistory: [{ id: 'user', role: 'user', content: 'Test' }, previous],
+      text: 'Continue',
+      queued: [],
+      queuedFiles: [],
+      hiddenContextSummary: '',
+      contextCompressedThroughIndex: 0,
+      imageVisionCache: {},
+      codingContextMemo,
+      activeSessionUseLongMemory: false,
+      codingProjectPath: project,
+    })
+    const current = history.at(-1)
+    if (current?.role !== 'user') throw new Error('Expected the current user message')
+    return current.content
+  }
+
+  it('sends same-turn edits and outcomes once, retaining counts and unique tool details', async () => {
+    const content = await request(assistant)
+    expect(content.split(edit)).toHaveLength(2)
+    expect(content.split(command)).toHaveLength(2)
+    const record = content.match(/<tool_record>.*?<\/tool_record>/)?.[0]
+    expect(record).toContain(
+      'edit_code, execute_command ×2 (1 failed), web_search ["Electron docs"]',
+    )
+    expect(record).toContain('git: git_restore src/b.ts')
+    expect(record).not.toContain(edit)
+    expect(record).not.toContain(command)
+  })
+
+  it('keeps the record for another turn or when summary metadata is absent or not sent', async () => {
+    const legacy = applyTurnSummary(memo, text)
+    for (const content of [
+      await request({ ...assistant, id: 'different' }),
+      await request(assistant, legacy),
+      await request(assistant, memo, false),
+    ]) {
+      expect(content.match(/<tool_record>.*?<\/tool_record>/)?.[0]).toContain(
+        `commands run: ${command}`,
+      )
+    }
+  })
+
+  it('still reports a previous turn with no tools while showing an older coding summary', async () => {
+    const content = await request({
+      ...assistant,
+      id: 'no-tools',
+      turnTools: [],
+      codingTurnEvidence: noRepo,
+    })
+    expect(content).toContain('Last coding turn:')
+    expect(content).toContain('No tools were called in this turn. Nothing in the project changed.')
   })
 })

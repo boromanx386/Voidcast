@@ -170,15 +170,15 @@ export async function buildAgentTurnContext(
   // The tool record of an assistant turn opens the NEXT user message. Appended to the
   // assistant reply itself, models learned it as part of their own output and wrote
   // fake records instead of calling tools.
-  let pendingToolRecord = ''
-  const takeToolRecord = (): string => {
+  let pendingToolRecord: UiMessage | undefined
+  const takeToolRecord = (): UiMessage | undefined => {
     const r = pendingToolRecord
-    pendingToolRecord = ''
+    pendingToolRecord = undefined
     return r
   }
   const priorHistory: HistoryTurn[] = historyForApi.reduce<HistoryTurn[]>((acc, x, i) => {
     if (x.role === 'user') {
-      const toolRecord = takeToolRecord()
+      const previousAssistant = takeToolRecord()
       // A kept turn goes back exactly as it was sent: its user message (runtime tail and the
       // previous turn's tool record already inside) and every round, so the cache holds.
       const next = historyForApi[i + 1]
@@ -218,6 +218,7 @@ export async function buildAgentTurnContext(
           : x.fileAttachments?.length
             ? 'Attached file(s) were provided in this message.'
             : '')
+      const toolRecord = previousAssistant ? formatTurnToolRecord(previousAssistant) : ''
       const t: HistoryTurn = {
         role: 'user',
         content: [toolRecord, body].filter((v) => v.trim().length > 0).join('\n\n'),
@@ -228,7 +229,7 @@ export async function buildAgentTurnContext(
     // Plan replies keep an empty bubble (the plan lives in the card + file), so the
     // model still needs a compact copy to revise against.
     const planNote = x.plan ? formatPlanHistoryNote(x.plan) : ''
-    pendingToolRecord = formatTurnToolRecord(x)
+    pendingToolRecord = x
     if (!x.content.trim() && !planNote) return acc
     const imageVisionHint = buildAssistantImageVisionHint(x, imageVisionCache)
     // Reasoning from earlier turns is not replayed: it costs several times the reply
@@ -394,7 +395,15 @@ export async function buildAgentTurnContext(
     : []
   const longMemoryContext = formatLongMemoryContext(retrievedLongMemory)
 
-  const lastToolRecord = takeToolRecord()
+  const previousAssistant = takeToolRecord()
+  const lastToolRecord = previousAssistant
+    ? formatTurnToolRecord(
+        previousAssistant,
+        codingToolsOn && codingContextMemo.lastTurnSummary.trim()
+          ? codingContextMemo.lastTurnSummaryCoverage
+          : undefined,
+      )
+    : ''
   const userTextWithRecord = lastToolRecord
     ? `${lastToolRecord}\n\n${ollamaUserText}`
     : ollamaUserText
