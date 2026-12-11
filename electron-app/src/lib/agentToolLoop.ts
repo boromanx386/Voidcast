@@ -10,7 +10,7 @@ import { sanitizeImageToolResultForLlm } from '@/lib/openrouterImage'
 import type { ProviderReasoningItem } from '@/lib/openrouter'
 
 /**
- * Fallback text when an ephemeral image payload is dropped and no per-image
+ * Fallback text when a recalled image payload is dropped and no per-image
  * digest is available.
  */
 export const RECALLED_IMAGE_PLACEHOLDER =
@@ -22,7 +22,7 @@ export const RECALLED_IMAGE_DIGEST_HEADER =
 
 /** Carried by the raw recalled-image payload itself (agents append it). */
 export const RECALLED_IMAGE_ROUND_MESSAGE =
-  'Recalled image(s) attached — visible for THIS round only. Write down what you need from them now (what you see, numbers, text, layout, problems); the pixels are removed before your next round and only your notes remain. Call image_recall again if you need another look later.'
+  'Recalled image(s) attached — visible for the next two rounds. Write down what you need from them within that time (what you see, numbers, text, layout, problems); the pixels are then removed and only your notes remain. Call image_recall again if you need another look later.'
 
 /** Longest slice of the model's own notes kept in the digest once pixels are dropped. */
 const RECALLED_IMAGE_NOTES_MAX_CHARS = 600
@@ -41,7 +41,7 @@ function recalledImageNotes(content: string, thinking: string): string {
     : flat
 }
 
-/** A recalled image pushed into the conversation for one round. */
+/** A recalled image pushed into the conversation. */
 export type RecalledImagePayload = {
   base64: string
   mime: string
@@ -214,11 +214,10 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
   }) => RecalledImagePayload[] | Promise<RecalledImagePayload[]>
   /**
    * How many streamRound calls may carry the raw recalled-image base64 payload.
-   * 1 (default) = ephemeral: the model sees the image in the round right after
-   * image_recall, then the bytes are replaced by the digest carried on
-   * {@link RecalledImagePayload.digest} (or a generic placeholder).
-   * 0 = never inject raw bytes (text-only recall). < 0 = legacy (bytes stay for
-   * the whole turn).
+   * 2 (default): pixels stay for the two rounds right after image_recall, then
+   * the message becomes its digest. 1 = ephemeral (one round), 0 = never
+   * inject raw bytes (text-only recall), -1 = legacy (bytes stay for the
+   * whole turn).
    */
   keepRecalledImageRounds?: number
   /**
@@ -228,8 +227,9 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
    */
   onTranscript?: (messages: readonly TMessage[], initialLength: number) => void
   /**
-   * A recalled image the turn ended on: it was sent with its pixels and never swapped for
-   * its digest. `message` is the digest version of `messages[index]`, for the stored replay.
+   * A recalled image that still carries pixels at the end of the turn: replace
+   * it with its digest version in the stored replay, so the next turn starts
+   * from what the last request already contained (minus the pixels).
    */
   onRecalledImageDigest?: (index: number, message: TMessage) => void
   onNoToolCalls?: (ctx: {
@@ -366,7 +366,7 @@ export async function runSharedToolLoop<
   const maxParallelToolCalls = Number.isFinite(params.maxParallelToolCalls)
     ? Math.max(1, Math.floor(params.maxParallelToolCalls!))
     : 10
-  /** Recalled-image message positions per round, for ephemeral image payloads. */
+  /** Recalled-image message positions per round. */
   const recalledImageRecords: Array<{
     index: number
     round: number
@@ -395,8 +395,20 @@ export async function runSharedToolLoop<
   }
   /** Last injected message, so an unchanged one is not appended again. */
   let lastInjected = ''
-  /** How many streamRound calls may carry raw recalled-image base64 (1 = ephemeral). */
-  const keepRecalledImageRounds = params.keepRecalledImageRounds ?? 1
+  /** Rounds a recalled image's pixels may ride along (2 by default; -1 = whole turn). */
+  const keepRecalledImageRounds = params.keepRecalledImageRounds ?? 2
+  /** Strip expired image payloads before a request; `round` is where the age counts from. */
+  const stripExpiredRecalledImages = (round: number) => {
+    if (keepRecalledImageRounds < 0) return
+    for (const rec of recalledImageRecords) {
+      if (rec.cleared) continue
+      if (round - rec.round <= keepRecalledImageRounds) continue
+      const msg = messages[rec.index] as { content?: unknown; images?: unknown[] } | undefined
+      if (msg) stripRecalledImagePayload(msg, recalledImageDigest(rec))
+      rec.cleared = true
+      debug({ t: 'image-stripped', round, fromRound: rec.round })
+    }
+  }
 
   for (let round = 0; round < params.maxToolRounds; round++) {
     if (params.signal?.aborted) throw abortedError()
@@ -411,20 +423,12 @@ export async function runSharedToolLoop<
       debug({ t: 'reprompt', round, kind: 'budget-warning' })
     }
 
-    // Ephemeral recalled-image payloads. Raw base64 must reach the model once so it
-    // can actually see the image, but re-sending it on every later round is what
-    // inflates the context. The payload was pushed at the END of round N, so round
-    // N+1 is the first request that carries it; strip before round N+2.
-    if (keepRecalledImageRounds >= 0 && round > 0) {
-      for (const rec of recalledImageRecords) {
-        if (rec.cleared) continue
-        if (round - rec.round <= keepRecalledImageRounds) continue
-        const msg = messages[rec.index] as { content?: unknown; images?: unknown[] } | undefined
-        if (msg) stripRecalledImagePayload(msg, recalledImageDigest(rec))
-        rec.cleared = true
-        debug({ t: 'image-stripped', round, fromRound: rec.round })
-      }
-    }
+    // Expired recalled-image payloads. Raw base64 must reach the model so it can
+    // actually see the image, but keeping every recall's bytes inflates the
+    // context. The payload was pushed at the END of round N, so round N+1 is the
+    // first request that carries it; with the default it stays for two rounds
+    // and is stripped before round N+3, keeping the cache break small.
+    if (round > 0) stripExpiredRecalledImages(round)
 
     // A round's injection (worker blackboard, steer) is appended, never rewritten: a sent
     // message that changes later breaks the prompt cache from that point on, and servers that
@@ -461,9 +465,14 @@ export async function runSharedToolLoop<
     }
 
     recordRoundUsage(usage)
+    // Notes refresh while the pixels are still in context, so the digest left
+    // behind carries the latest round's notes, not just the first one's.
     for (const rec of recalledImageRecords) {
-      if (rec.cleared || rec.notes !== undefined || round - rec.round !== 1) continue
-      rec.notes = recalledImageNotes(content ?? '', thinking)
+      if (rec.cleared || round - rec.round < 1) continue
+      if (keepRecalledImageRounds < 2 && rec.notes !== undefined) continue
+      const notes = recalledImageNotes(content ?? '', thinking)
+      if (notes) rec.notes = notes
+      else if (rec.notes === undefined && round - rec.round === 1) rec.notes = notes
     }
     const sharedCalls = params.toSharedToolCalls(toolCalls)
     const validCalls = sharedCalls
@@ -744,7 +753,7 @@ export async function runSharedToolLoop<
             : RECALLED_IMAGE_PLACEHOLDER
         const beforeImagePushLen = messages.length
         params.appendRuntimeRecalledImages(messages, consumed)
-        if (keepRecalledImageRounds > 0) {
+        if (keepRecalledImageRounds !== -1) {
           for (let i = beforeImagePushLen; i < messages.length; i++) {
             recalledImageRecords.push({ index: i, round, cleared: false, digest: digestBlock })
           }
@@ -768,6 +777,7 @@ export async function runSharedToolLoop<
     params.appendToolBudgetExhaustedReprompt(messages)
     debug({ t: 'reprompt', round: params.maxToolRounds, kind: 'budget-exhausted' })
     params.onToolPhase?.(null)
+    stripExpiredRecalledImages(params.maxToolRounds)
     params.onTranscript?.(messages, params.initialMessages.length)
     const wrap = await params.streamRound({
       messages,

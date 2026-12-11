@@ -131,7 +131,112 @@ describe('runSharedToolLoop turn usage', () => {
 describe('runSharedToolLoop recalled images', () => {
   type ImgMessage = { role: string; content: string; images?: string[] }
 
-  it('keeps the model notes in the digest once the pixels are dropped', async () => {
+  it('keeps recalled pixels for two rounds by default, then drops them to a digest with the latest notes', async () => {
+    const reported: Array<{ index: number; message: ImgMessage }> = []
+    let round = 0
+    const seen: ImgMessage[][] = []
+    let recalls = 0
+    await runSharedToolLoop<ImgMessage, ProviderCall>({
+      initialMessages: [],
+      maxToolRounds: 6,
+      maxRequiredToolReprompts: 0,
+      mustCallTool: false,
+      streamRound: async ({ messages }) => {
+        seen.push(messages.map((m) => ({ ...m, images: m.images ? [...m.images] : undefined })))
+        round += 1
+        if (round === 1) {
+          return {
+            content: '',
+            thinking: '',
+            toolCalls: [{ id: 'r', name: 'image_recall', args: {} }],
+          }
+        }
+        if (round === 2) {
+          return {
+            content: '',
+            thinking: 'The screenshot shows score 40 and two of three lives lost.',
+            toolCalls: [{ id: 'f', name: 'read_file', args: {} }],
+          }
+        }
+        if (round === 3) {
+          return {
+            content: '',
+            thinking: 'Score is actually 140 after rechecking the chart.',
+            toolCalls: [{ id: 'r2', name: 'image_recall', args: {} }],
+          }
+        }
+        if (round === 4) {
+          return {
+            content: '',
+            thinking: 'Second chart still says 140 on re-read.',
+            toolCalls: [{ id: 'f2', name: 'read_file', args: {} }],
+          }
+        }
+        if (round === 5) {
+          return { content: '', thinking: 'Final note: the second chart says 140.', toolCalls: [] }
+        }
+        return { content: 'done', thinking: '', toolCalls: [] }
+      },
+      toSharedToolCalls: (calls) =>
+        calls.map((call) => ({ name: call.name, argsRaw: call.args, raw: call })),
+      appendAssistantWithToolCalls: ({ messages, content }) => {
+        messages.push({ role: 'assistant', content })
+      },
+      appendToolResult: ({ messages, name, result }) => {
+        messages.push({ role: 'tool', content: `${name}:${result}` })
+      },
+      appendToolRequiredReprompt: () => {},
+      executeToolCall: async () => 'ok',
+      collectRecalledImages: ({ name }) =>
+        name === 'image_recall'
+          ? [
+              {
+                base64: `BBBB${++recalls}`,
+                mime: 'image/png',
+                digest: `- img_${recalls} (shot.png): seen`,
+              },
+            ]
+          : [],
+      appendRuntimeRecalledImages: (messages, recalled) => {
+        messages.push({ role: 'user', content: 'pixels', images: recalled.map((x) => x.base64) })
+      },
+      onDelta: () => {},
+      onRecalledImageDigest: (index, message) => reported.push({ index, message }),
+    })
+
+    const pixelMessages = (snapshot: ImgMessage[]) =>
+      snapshot.filter((m) => m.role === 'user' && (m.images?.length ?? 0) > 0)
+
+    // First recall: visible in the two rounds right after image_recall.
+    expect(pixelMessages(seen[1]!)).toHaveLength(1)
+    expect(pixelMessages(seen[1]!)[0]?.images).toEqual(['BBBB1'])
+    expect(pixelMessages(seen[2]!)).toHaveLength(1)
+    expect(pixelMessages(seen[2]!)[0]?.images).toEqual(['BBBB1'])
+
+    // Third round after the first recall: its pixels are gone, the message is
+    // a digest carrying the latest notes it collected, and the second recall
+    // is the only pixel-carrying message.
+    expect(pixelMessages(seen[3]!)).toHaveLength(1)
+    expect(pixelMessages(seen[3]!)[0]?.images).toEqual(['BBBB2'])
+    const firstDigest = seen[3]!.find(
+      (m) => m.role === 'user' && (m.content ?? '').includes('- img_1 (shot.png): seen'),
+    )
+    expect(firstDigest?.images).toEqual([])
+    expect(firstDigest?.content).toContain('Score is actually 140')
+
+    // The second recall also gets its two rounds.
+    expect(pixelMessages(seen[4]!)).toHaveLength(1)
+    expect(pixelMessages(seen[4]!)[0]?.images).toEqual(['BBBB2'])
+
+    // Turn end: only the second image is still uncleared, and it is reported
+    // as its digest with the latest notes.
+    expect(reported).toHaveLength(1)
+    expect(reported[0]!.message.images ?? []).toEqual([])
+    expect(reported[0]!.message.content).toContain('- img_2 (shot.png): seen')
+    expect(reported[0]!.message.content).toContain('second chart says 140')
+  })
+
+  it('still supports the one-round ephemeral mode when asked explicitly', async () => {
     let round = 0
     const seen: ImgMessage[][] = []
     await runSharedToolLoop<ImgMessage, ProviderCall>({
@@ -139,6 +244,7 @@ describe('runSharedToolLoop recalled images', () => {
       maxToolRounds: 5,
       maxRequiredToolReprompts: 0,
       mustCallTool: false,
+      keepRecalledImageRounds: 1,
       streamRound: async ({ messages }) => {
         seen.push(messages.map((m) => ({ ...m, images: m.images ? [...m.images] : undefined })))
         round += 1
