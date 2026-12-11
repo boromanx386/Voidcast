@@ -1298,7 +1298,7 @@ const CODING_EXECUTE_COMMAND_TOOL: AgentToolDefinition = {
   function: {
     name: 'execute_command',
     description:
-      'Run a shell command in the coding project folder and return its combined stdout and stderr, ending with a status line: [exit N], [timed out, exit 124] or [stopped, exit 130]. For anything that keeps running after it starts (dev servers, watchers, browser/agent CLIs), set run_in_background=true and manage it with list_processes / read_process_output / stop_process; otherwise the call waits for the process to exit or time out. A command that is still running after going quiet is moved to the background and returns early without a status line.',
+      'Run a shell command in the coding project folder and return its combined stdout and stderr, ending with a status line: [exit N], [timed out, exit 124] or [stopped, exit 130]. For anything that keeps running after it starts (dev servers, watchers, browser/agent CLIs), set run_in_background=true and manage it with list_processes / read_process_output / stop_process; otherwise the call waits for the process to exit or time out. A command that is still running after going quiet is moved to the background and returns early without a status line. Ports 8765, 8799 and 8800 belong to Voidcast itself (tools server and model bridges): start your own servers on another port.',
     parameters: {
       type: 'object',
       properties: {
