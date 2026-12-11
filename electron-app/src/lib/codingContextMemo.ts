@@ -154,27 +154,6 @@ export function updateCodingFileCacheAfterEdit(
   return upsertCodingFileCache(cache, trimmed, applied.next)
 }
 
-/** Build a compact injection block for the working set. Empty string if nothing to inject. */
-export function buildWorkingSetHint(
-  cache: CodingFileCache,
-  /** Paths currently uncleared in tool-result messages — skip these to avoid duplication. */
-  unclearedPaths: string[],
-): string {
-  const toShow = cache.entries.filter((e) => !unclearedPaths.includes(e.path) && e.content.trim())
-  if (toShow.length === 0) return ''
-  const lines = [
-    '[Working memory — files read this turn, still current. Use this instead of re-reading.]',
-    ...toShow.map((e) => {
-      const label =
-        e.content.length >= CODING_FILE_CACHE_MAX_PER_FILE_CHARS
-          ? `${e.path} (first ${CODING_FILE_CACHE_MAX_PER_FILE_CHARS} chars cached)`
-          : e.path
-      return `### ${label}\n${e.content}`
-    }),
-  ]
-  return lines.join('\n\n')
-}
-
 export type CodingProjectSnapshot = Pick<
   CodingContextMemo,
   'lastDirectory' | 'recentFiles' | 'recentFailures' | 'recentCommands'

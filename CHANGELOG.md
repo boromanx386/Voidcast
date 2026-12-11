@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Nothing already sent is rewritten during a turn**: once a coding turn passed half the context window (at most 150k tokens), every round replaced old tool results with short placeholders, and every changed working-set message replaced the previous copy. Each rewrite broke the prompt cache from that message on, round after round; a local server that resumes only from checkpoints read ~140k tokens again per round. Old tool results now stay as they were sent until compression at 90%, the working-set copy of cleared files is gone with them, and Team-mode workers' blackboard and steer messages are appended instead of replacing the previous one.
+
 - **Links stay in the agent's context**: when the model answered without calling a tool and the turn went on, every `http(s)` link in that turn's earlier messages was replaced with `[URL removed]`. It was meant to stop a model reusing made-up image links, but it also took real links out of search results and docs, and it rewrote messages already sent, which broke the prompt cache; on local servers that can only resume from a checkpoint the whole context was read again. The rewrite is gone.
 
 - **The agent no longer serves its pages on Voidcast's port**: asked to preview a site, a model started `python -m http.server 8765`. 8765 is the tools server, so `localhost:8765` showed the tools server, the site answered only on `[::1]`, and the model spent about a dozen rounds working that out. The `execute_command` description now says that 8765, 8799 and 8800 belong to Voidcast and that its own servers go on another port.

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildWorkingSetHint,
   emptyCodingFileCache,
   invalidateCodingFileCache,
   updateCodingFileCacheAfterEdit,
@@ -121,44 +120,5 @@ describe('updateCodingFileCacheAfterEdit', () => {
     const c = emptyCodingFileCache()
     const next = updateCodingFileCacheAfterEdit(c, 'src/a.ts', 'a', 'b')
     expect(next.entries).toHaveLength(0)
-  })
-})
-
-describe('buildWorkingSetHint', () => {
-  it('returns empty string for empty cache', () => {
-    expect(buildWorkingSetHint(emptyCodingFileCache(), [])).toBe('')
-  })
-
-  it('returns a hint with file contents', () => {
-    const c = emptyCodingFileCache()
-    c.entries.push({ path: '/a.ts', content: 'export const a = 1' })
-    const hint = buildWorkingSetHint(c, [])
-    expect(hint).toContain('[Working memory')
-    expect(hint).toContain('/a.ts')
-    expect(hint).toContain('export const a = 1')
-  })
-
-  it('skips entries whose path is already uncleared', () => {
-    const c = emptyCodingFileCache()
-    c.entries.push({ path: '/a.ts', content: 'AA' })
-    c.entries.push({ path: '/b.ts', content: 'BB' })
-    const hint = buildWorkingSetHint(c, ['/a.ts'])
-    expect(hint).not.toContain('AA')
-    expect(hint).toContain('BB')
-  })
-
-  it('returns empty string when all entries are uncleared', () => {
-    const c = emptyCodingFileCache()
-    c.entries.push({ path: '/x.ts', content: 'X' })
-    expect(buildWorkingSetHint(c, ['/x.ts'])).toBe('')
-  })
-
-  it('marks truncated entries', () => {
-    const c = emptyCodingFileCache()
-    const long = 'y'.repeat(CODING_FILE_CACHE_MAX_PER_FILE_CHARS)
-    c.entries.push({ path: '/big.ts', content: long })
-    const hint = buildWorkingSetHint(c, [])
-    expect(hint).toContain('first')
-    expect(hint).toContain('cached')
   })
 })

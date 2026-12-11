@@ -2,18 +2,7 @@ import { buildToolsList } from '@/lib/toolDefinitions'
 import { sniffImageMimeOrNull } from '@/lib/imageMime'
 import { AGENT_MAX_TOOL_ROUNDS_DEFAULT, clampAgentMaxToolRounds } from '@/lib/settings'
 import { type ChatWithToolsCommonParams, buildToolExecutorOptions } from '@/lib/agentParams'
-import {
-  CODING_CLEAR_KEEP_RECENT_ROUNDS,
-  CODING_CLEAR_KEEP_RECENT_ROUNDS_BY_TOOL,
-  CODING_CLEAR_MIN_CHARS,
-  CODING_PIN_RECENT_BY_TOOL,
-  clearedCodingToolResultPlaceholder,
-  codingClearTriggerTokens,
-  isClearableCodingToolResult,
-  shouldTrimCodingResult,
-  trimNoisyCodingResult,
-} from '@/lib/codingSubAgent'
-import { buildWorkingSetHint } from '@/lib/codingContextMemo'
+import { shouldTrimCodingResult, trimNoisyCodingResult } from '@/lib/codingSubAgent'
 import type { OllamaChatUsage } from '@/lib/ollama'
 import type { CustomLlmRoute } from '@/lib/cloudLlm'
 import {
@@ -164,20 +153,6 @@ export async function runOpenRouterChatWithTools(
       shouldTrimCodingResult(name, resultForLlm, true)
         ? trimNoisyCodingResult(resultForLlm)
         : resultForLlm,
-    oldToolResultClearing: {
-      keepRecentRounds: CODING_CLEAR_KEEP_RECENT_ROUNDS,
-      keepRecentRoundsByTool: CODING_CLEAR_KEEP_RECENT_ROUNDS_BY_TOOL,
-      pinRecentByTool: CODING_PIN_RECENT_BY_TOOL,
-      minChars: CODING_CLEAR_MIN_CHARS,
-      triggerPromptTokens: codingClearTriggerTokens(params.contextMaxTokens),
-      shouldClear: isClearableCodingToolResult,
-      placeholder: clearedCodingToolResultPlaceholder,
-    },
-    injectWorkingSet: (unclearedPaths) => {
-      const ref = params.codingFileCacheRef
-      if (!ref?.current) return ''
-      return buildWorkingSetHint(ref.current, unclearedPaths)
-    },
     appendToolRequiredReprompt: (messages) => {
       messages.push({
         role: 'user',

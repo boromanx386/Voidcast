@@ -1,22 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  CODING_CLEAR_KEEP_READ_ROUNDS,
-  CODING_CLEAR_KEEP_RECENT_ROUNDS,
-  CODING_CLEAR_MIN_CHARS,
-  CODING_PIN_RECENT_OUTLINES,
-  CODING_PIN_RECENT_READS,
   CODING_TRIM_HEAD_CHARS,
   CODING_TRIM_TAIL_CHARS,
   CODING_TRIM_THRESHOLD,
   CODING_TRIM_TOOLS,
   clampExploreMaxRounds,
-  codingClearTriggerTokens,
-  buildClearedToolDigest,
-  clearedCodingToolResultPlaceholder,
-  isClearableCodingToolResult,
   isCodingExploreAllowedTool,
   parseCodingExploreAction,
-  shouldEvictOldToolResult,
   shouldTrimCodingResult,
   trimNoisyCodingResult,
 } from '../src/lib/codingSubAgent'
@@ -71,187 +61,6 @@ describe('trimNoisyCodingResult', () => {
     const raw = `${'log line\n'.repeat(2000)}ERROR: build failed at src/x.ts:12`
     const out = trimNoisyCodingResult(raw)
     expect(out).toContain('ERROR: build failed at src/x.ts:12')
-  })
-})
-
-describe('old tool result clearing helpers', () => {
-  it('marks re-fetchable coding tools as clearable', () => {
-    expect(isClearableCodingToolResult('read_file')).toBe(true)
-    expect(isClearableCodingToolResult('search_files')).toBe(true)
-    expect(isClearableCodingToolResult('execute_command')).toBe(true)
-    expect(isClearableCodingToolResult('git_diff')).toBe(true)
-    expect(isClearableCodingToolResult('find_symbols')).toBe(true)
-    expect(isClearableCodingToolResult('run_coding_workers')).toBe(true)
-  })
-
-  it('clears a finished worker report down to its touched-file digest', () => {
-    const content = [
-      'Coding workers finished (2):',
-      'Files touched by workers (2): src/a.ts, src/b.ts',
-      '---',
-      'WORKER 1:',
-      'Long model prose that must not survive.',
-      'Structured worker reports (JSON):',
-    ].join('\n')
-    const p = clearedCodingToolResultPlaceholder('run_coding_workers', content.length, content)
-    expect(p).toContain('Files touched by workers (2): src/a.ts, src/b.ts')
-    expect(p).toContain('Do not re-run the workers')
-    expect(p).not.toContain('Long model prose')
-    expect(p.length).toBeLessThan(CODING_CLEAR_MIN_CHARS)
-  })
-
-  it('never clears mutations, digests, or non-coding tools', () => {
-    expect(isClearableCodingToolResult('edit_code')).toBe(false)
-    expect(isClearableCodingToolResult('write_file')).toBe(false)
-    expect(isClearableCodingToolResult('coding_explore')).toBe(false)
-    expect(isClearableCodingToolResult('web_search')).toBe(false)
-  })
-
-  it('placeholder names the tool and size and stays small', () => {
-    const p = clearedCodingToolResultPlaceholder('read_file', 12_345)
-    expect(p).toContain('read_file')
-    expect(p).toContain('12')
-    expect(p).toContain('Prefer the Digest')
-    expect(p.length).toBeLessThan(CODING_CLEAR_MIN_CHARS)
-  })
-
-  it('placeholder includes a structural digest when content is provided', () => {
-    const content = [
-      '[Note: LF line endings]',
-      '10|export function handleEditCode() {',
-      '11|  return 1',
-      '12|}',
-      '50|export class Foo {}',
-      '80|function helper() {}',
-    ].join('\n')
-    const p = clearedCodingToolResultPlaceholder('read_file', content.length, content)
-    expect(p).toContain('Digest:')
-    expect(p).toContain('handleEditCode(L10)')
-    expect(p).toContain('Foo(L50)')
-    expect(p).toContain('only re-read if you need exact lines')
-    expect(p.length).toBeLessThan(CODING_CLEAR_MIN_CHARS)
-  })
-
-  it('shouldEvictOldToolResult keeps recent rounds and pins last N reads', () => {
-    const records = [
-      { index: 1, round: 0, name: 'read_file' },
-      { index: 2, round: 1, name: 'read_file' },
-      { index: 3, round: 2, name: 'read_file' },
-      { index: 4, round: 3, name: 'read_file' },
-      { index: 5, round: 0, name: 'list_directory' },
-    ]
-    // list_directory outside keep window → evict
-    expect(
-      shouldEvictOldToolResult({
-        rec: records[4]!,
-        currentRound: 10,
-        keepRecentRounds: CODING_CLEAR_KEEP_RECENT_ROUNDS,
-        allRecords: records,
-      }),
-    ).toBe(true)
-
-    // Only 4 reads < PIN_RECENT_READS — oldest read still pinned → keep
-    expect(
-      shouldEvictOldToolResult({
-        rec: records[0]!,
-        currentRound: 20,
-        keepRecentRounds: CODING_CLEAR_KEEP_RECENT_ROUNDS,
-        keepRecentRoundsByTool: { read_file: CODING_CLEAR_KEEP_READ_ROUNDS },
-        pinRecentByTool: { read_file: CODING_PIN_RECENT_READS },
-        allRecords: records,
-      }),
-    ).toBe(false)
-
-    // Most recent read still in pin window → keep
-    expect(
-      shouldEvictOldToolResult({
-        rec: records[3]!,
-        currentRound: 20,
-        keepRecentRounds: CODING_CLEAR_KEEP_RECENT_ROUNDS,
-        keepRecentRoundsByTool: { read_file: CODING_CLEAR_KEEP_READ_ROUNDS },
-        pinRecentByTool: { read_file: CODING_PIN_RECENT_READS },
-        allRecords: records,
-      }),
-    ).toBe(false)
-
-    // Within keep-read window even without pin
-    expect(
-      shouldEvictOldToolResult({
-        rec: { index: 9, round: 5, name: 'read_file' },
-        currentRound: 10,
-        keepRecentRounds: 4,
-        keepRecentRoundsByTool: { read_file: CODING_CLEAR_KEEP_READ_ROUNDS },
-        allRecords: [{ index: 9, round: 5, name: 'read_file' }],
-      }),
-    ).toBe(false)
-  })
-
-  it('pins up to CODING_PIN_RECENT_READS even when rounds are very old', () => {
-    // Six distinct reads, pin-of-6 → none of the six should evict at currentRound 50
-    const records = Array.from({ length: CODING_PIN_RECENT_READS }, (_, i) => ({
-      index: i + 1,
-      round: i,
-      name: 'read_file',
-    }))
-    // Oldest of the pinned six (still rank < PIN) — keep
-    expect(
-      shouldEvictOldToolResult({
-        rec: records[0]!,
-        currentRound: 50,
-        keepRecentRounds: CODING_CLEAR_KEEP_RECENT_ROUNDS,
-        keepRecentRoundsByTool: { read_file: CODING_CLEAR_KEEP_READ_ROUNDS },
-        pinRecentByTool: { read_file: CODING_PIN_RECENT_READS },
-        allRecords: records,
-      }),
-    ).toBe(false)
-
-    // Seventh older read falls outside pin → evict
-    const withExtra = [{ index: 0, round: -1, name: 'read_file' }, ...records]
-    expect(
-      shouldEvictOldToolResult({
-        rec: withExtra[0]!,
-        currentRound: 50,
-        keepRecentRounds: CODING_CLEAR_KEEP_RECENT_ROUNDS,
-        keepRecentRoundsByTool: { read_file: CODING_CLEAR_KEEP_READ_ROUNDS },
-        pinRecentByTool: { read_file: CODING_PIN_RECENT_READS },
-        allRecords: withExtra,
-      }),
-    ).toBe(true)
-  })
-
-  it('exposes raised read pin/keep constants', () => {
-    expect(CODING_CLEAR_KEEP_READ_ROUNDS).toBe(12)
-    expect(CODING_PIN_RECENT_READS).toBe(6)
-    expect(CODING_PIN_RECENT_OUTLINES).toBe(4)
-  })
-
-  it('buildClearedToolDigest summarizes path lists and command output', () => {
-    const list = buildClearedToolDigest(
-      'list_directory',
-      ['[dir] src', '[file] package.json', '[dir] node_modules'].join('\n'),
-    )
-    expect(list).toContain('list_directory [3]')
-    expect(list).toContain('[dir] src')
-
-    const cmd = buildClearedToolDigest(
-      'execute_command',
-      ['$ npm test', 'ok', 'failing', 'exit 1'].join('\n'),
-    )
-    expect(cmd).toContain('execute_command:')
-    expect(cmd).toContain('exit 1')
-  })
-
-  it('buildClearedToolDigest for find_symbols keeps header text (not [object Object])', () => {
-    const content = [
-      'find_symbols: src/foo.ts (200 lines, 3 symbols)',
-      '  3  const         VERSION  export const VERSION',
-      ' 12  class         Handler',
-      ' 16  method        handleGlobFiles  handleGlobFiles(args, ctx)',
-    ].join('\n')
-    const d = buildClearedToolDigest('find_symbols', content)
-    expect(d).not.toContain('[object Object]')
-    expect(d).toContain('find_symbols: src/foo.ts')
-    expect(d).toContain('3 const VERSION')
   })
 })
 
@@ -489,15 +298,5 @@ describe('buildToolsList generate_tts', () => {
       expect(tools.some((t) => t.function.name === 'generate_tts')).toBe(false)
       expect(isPlanModeBlockedTool('generate_tts')).toBe(true)
     }
-  })
-})
-
-describe('codingClearTriggerTokens', () => {
-  it('starts clearing at half the window, capped at 150k, 100k when unknown', () => {
-    expect(codingClearTriggerTokens(32_768)).toBe(16_384)
-    expect(codingClearTriggerTokens(256_000)).toBe(128_000)
-    expect(codingClearTriggerTokens(1_000_000)).toBe(150_000)
-    expect(codingClearTriggerTokens(undefined)).toBe(100_000)
-    expect(codingClearTriggerTokens(0)).toBe(100_000)
   })
 })

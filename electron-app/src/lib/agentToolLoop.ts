@@ -6,7 +6,6 @@ import {
   TOOL_BUDGET_EXHAUSTED_FALLBACK_REPLY,
   TOOL_BUDGET_NO_REPO_ACTION_FALLBACK_REPLY,
 } from '@/lib/agentToolUtils'
-import { shouldEvictOldToolResult } from '@/lib/codingSubAgent'
 import { sanitizeImageToolResultForLlm } from '@/lib/openrouterImage'
 import type { ProviderReasoningItem } from '@/lib/openrouter'
 
@@ -56,7 +55,7 @@ export type RecalledImagePayload = {
  *   - Ollama: `content: string` + `images: string[]`
  *   - OpenRouter: `content: [{type:'text'},{type:'image_url'}]`
  * Message count and positions are preserved, so index bookkeeping
- * (toolResultRecords) stays valid.
+ * (recalledImageRecords) stays valid.
  */
 function stripRecalledImagePayload(
   msg: {
@@ -154,7 +153,6 @@ function debugArgs(raw: string | Record<string, unknown> | undefined): {
 }
 
 /** Left in place of a superseded working-set message, so message indices stay put. */
-export const WORKING_SET_SUPERSEDED_PLACEHOLDER = '[Working memory moved to a newer message below.]'
 
 export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
   initialMessages: TMessage[]
@@ -251,29 +249,6 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
   ) => Promise<string>
   /** Optional deterministic trim of noisy tool results for the LLM only (UI still gets raw). */
   trimToolResultForLlm?: (name: string, resultForLlm: string) => string
-  /**
-   * Optional clearing of old, re-fetchable tool results (ToolOutputTrimmer pattern):
-   * results from rounds older than `keepRecentRounds` are replaced with a placeholder.
-   */
-  oldToolResultClearing?: {
-    keepRecentRounds: number
-    /** Per-tool override for how many recent rounds to keep full (e.g. read_file longer). */
-    keepRecentRoundsByTool?: Record<string, number>
-    /**
-     * Always keep the last N results of this tool full (most recent by round/index),
-     * even if they fall outside keepRecentRounds — used to pin working-set reads.
-     */
-    pinRecentByTool?: Record<string, number>
-    minChars: number
-    /**
-     * Clear only once the prompt reaches this many tokens (the larger of last round's
-     * reported prompt size and a chars/4 estimate). Unset = clear by age alone.
-     */
-    triggerPromptTokens?: number
-    shouldClear: (name: string) => boolean
-    /** Replaces cleared body; `content` is the full result about to be evicted. */
-    placeholder: (name: string, chars: number, content: string) => string
-  }
   parseArgsForToolResult?: (
     raw: string | Record<string, unknown> | undefined,
   ) => Record<string, unknown>
@@ -293,8 +268,8 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
   }) => void
   onToolFinish?: (ctx: { id: string; name: string; phase: AgentToolUiPhase | null }) => void
   onToolResult?: (payload: { name: string; result: string; args?: Record<string, unknown> }) => void
-  /** Called at the start of each tool round; returns a user message to inject (e.g. working-set cache). Empty string = skip. */
-  injectWorkingSet?: (unclearedPaths: string[]) => string
+  /** Called at the start of each tool round; returns a user message to append. Empty string = skip. */
+  injectWorkingSet?: () => string
   /** Called when the agent requests to escalate into Plan mode (enter_plan_mode tool). The orchestrator flips the composer to Plan mode and re-sends as a plan turn. */
   onEscalateToPlan?: (ctx: { messages: TMessage[] }) => void
   /** Optional per-round debug log (VOIDCAST_AGENT_DEBUG=1). Must not throw. */
@@ -313,15 +288,6 @@ function defaultParseArgs(
   } catch {
     return {}
   }
-}
-
-/** Rough prompt size for providers that report no usage (~4 chars per token). */
-function estimatePromptTokens(messages: Array<{ content?: unknown }>): number {
-  let chars = 0
-  for (const m of messages) {
-    if (typeof m.content === 'string') chars += m.content.length
-  }
-  return Math.ceil(chars / 4)
 }
 
 function abortedError(): Error {
@@ -378,11 +344,8 @@ export async function runSharedToolLoop<
     cachedPromptTokens: 0,
     unreportedRounds: 0,
   }
-  /** Prompt size of the last model call; undefined when that call reported no usage. */
-  let lastRoundPromptTokens: number | undefined
   const recordRoundUsage = (usage: OllamaChatUsage | undefined) => {
     turnTotals.rounds += 1
-    lastRoundPromptTokens = usage?.prompt_eval_count || undefined
     if (!usage) {
       turnTotals.unreportedRounds += 1
       return
@@ -403,9 +366,6 @@ export async function runSharedToolLoop<
   const maxParallelToolCalls = Number.isFinite(params.maxParallelToolCalls)
     ? Math.max(1, Math.floor(params.maxParallelToolCalls!))
     : 10
-  /** Tool-result message positions per round, for old-result clearing. */
-  const toolResultRecords: Array<{ index: number; round: number; name: string; cleared: boolean }> =
-    []
   /** Recalled-image message positions per round, for ephemeral image payloads. */
   const recalledImageRecords: Array<{
     index: number
@@ -433,8 +393,8 @@ export async function runSharedToolLoop<
       params.onRecalledImageDigest(rec.index, copy)
     }
   }
-  /** Position of the current working-set message, -1 when none is in context. */
-  let workingSetIndex = -1
+  /** Last injected message, so an unchanged one is not appended again. */
+  let lastInjected = ''
   /** How many streamRound calls may carry raw recalled-image base64 (1 = ephemeral). */
   const keepRecalledImageRounds = params.keepRecalledImageRounds ?? 1
 
@@ -449,48 +409,6 @@ export async function runSharedToolLoop<
     ) {
       params.appendToolBudgetWarningReprompt(messages)
       debug({ t: 'reprompt', round, kind: 'budget-warning' })
-    }
-
-    const clearing = params.oldToolResultClearing
-    const promptTokensNow =
-      clearing?.triggerPromptTokens !== undefined && round > 0
-        ? // Ollama can report only the tokens it re-evaluated past its KV cache, so take
-          // whichever of the reported and estimated sizes is larger.
-          Math.max(lastRoundPromptTokens ?? 0, estimatePromptTokens(messages))
-        : undefined
-    const underPressure =
-      clearing?.triggerPromptTokens === undefined ||
-      (promptTokensNow ?? 0) >= clearing.triggerPromptTokens
-    if (clearing && round > 0 && underPressure) {
-      for (const rec of toolResultRecords) {
-        if (rec.cleared) continue
-        if (
-          !shouldEvictOldToolResult({
-            rec,
-            currentRound: round,
-            keepRecentRounds: clearing.keepRecentRounds,
-            keepRecentRoundsByTool: clearing.keepRecentRoundsByTool,
-            pinRecentByTool: clearing.pinRecentByTool,
-            allRecords: toolResultRecords,
-          })
-        ) {
-          continue
-        }
-        if (!clearing.shouldClear(rec.name)) continue
-        const msg = messages[rec.index] as { content?: unknown } | undefined
-        if (!msg || typeof msg.content !== 'string') continue
-        if (msg.content.length < clearing.minChars) continue
-        debug({
-          t: 'cleared',
-          round,
-          fromRound: rec.round,
-          name: rec.name,
-          chars: msg.content.length,
-          ...(promptTokensNow !== undefined ? { promptTokens: promptTokensNow } : {}),
-        })
-        msg.content = clearing.placeholder(rec.name, msg.content.length, msg.content)
-        rec.cleared = true
-      }
     }
 
     // Ephemeral recalled-image payloads. Raw base64 must reach the model once so it
@@ -508,41 +426,17 @@ export async function runSharedToolLoop<
       }
     }
 
-    // Inject working-set cache at top of each round so the model sees current file contents.
+    // A round's injection (worker blackboard, steer) is appended, never rewritten: a sent
+    // message that changes later breaks the prompt cache from that point on, and servers that
+    // resume only from checkpoints then read the whole context again.
     const inject = params.injectWorkingSet
     if (inject && round > 0) {
-      const uncleared = toolResultRecords
-        .filter((r) => !r.cleared && (r.name === 'read_file' || r.name === 'find_symbols'))
-        .map((r) => {
-          const msg = messages[r.index] as { content?: unknown } | undefined
-          if (typeof msg?.content === 'string') {
-            // Extract file path from content (first line typically has the path).
-            const firstLine = msg.content.split('\n')[0]
-            const m = firstLine?.match(/^\[File:?\s*(.+?)\]/) ?? firstLine?.match(/^(\S+?):/)
-            return m ? m[1].trim() : ''
-          }
-          return ''
-        })
-        .filter(Boolean)
-      const hint = inject(uncleared)
-      // One working-set message at a time. Appending a fresh copy every round left every
-      // older copy in history, ~1.5k chars per round that were never removed.
-      const prev =
-        workingSetIndex >= 0
-          ? (messages[workingSetIndex] as { content?: unknown } | undefined)
-          : undefined
-      if (hint && prev?.content === hint) {
-        // Already in context; editing nothing keeps the prompt cache intact.
-        debug({ t: 'working-set', round, chars: hint.length, unchanged: true })
-      } else {
-        if (prev) prev.content = WORKING_SET_SUPERSEDED_PLACEHOLDER
-        workingSetIndex = -1
-        if (hint) {
-          workingSetIndex = messages.length
-          messages.push({ role: 'user', content: hint } as unknown as TMessage)
-          debug({ t: 'working-set', round, chars: hint.length })
-        }
+      const hint = inject()
+      if (hint && hint !== lastInjected) {
+        messages.push({ role: 'user', content: hint } as unknown as TMessage)
+        debug({ t: 'working-set', round, chars: hint.length })
       }
+      lastInjected = hint || lastInjected
     }
 
     params.onTranscript?.(messages, params.initialMessages.length)
@@ -771,7 +665,6 @@ export async function runSharedToolLoop<
       if (params.trimToolResultForLlm) {
         resultForLlm = params.trimToolResultForLlm(shared.name, resultForLlm)
       }
-      const beforeAppendLen = messages.length
       params.appendToolResult({
         messages,
         call,
@@ -779,9 +672,6 @@ export async function runSharedToolLoop<
         result: resultForLlm,
         round,
       })
-      for (let i = beforeAppendLen; i < messages.length; i++) {
-        toolResultRecords.push({ index: i, round, name: shared.name, cleared: false })
-      }
       debug({
         t: 'tool',
         round,

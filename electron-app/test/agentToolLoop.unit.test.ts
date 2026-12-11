@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runSharedToolLoop, WORKING_SET_SUPERSEDED_PLACEHOLDER } from '../src/lib/agentToolLoop'
+import { runSharedToolLoop } from '../src/lib/agentToolLoop'
 import { TOOL_BUDGET_NO_REPO_ACTION_FALLBACK_REPLY } from '../src/lib/agentToolUtils'
 
 type Message = { role: string; content: string }
@@ -403,7 +403,7 @@ describe('runSharedToolLoop submit_plan', () => {
 })
 
 describe('runSharedToolLoop debug events', () => {
-  it('logs rounds, tool results and the round an old result was cleared', async () => {
+  it('logs rounds and tool results, and never rewrites a sent tool result', async () => {
     const events: Array<Record<string, unknown>> = []
     let round = 0
     const big = 'x'.repeat(3000)
@@ -434,12 +434,6 @@ describe('runSharedToolLoop debug events', () => {
       },
       appendToolRequiredReprompt: () => {},
       executeToolCall: async () => big,
-      oldToolResultClearing: {
-        keepRecentRounds: 2,
-        minChars: 2000,
-        shouldClear: () => true,
-        placeholder: () => '[cleared]',
-      },
       onDelta: () => {},
       onDebugEvent: (e) => events.push(e as Record<string, unknown>),
     })
@@ -451,66 +445,14 @@ describe('runSharedToolLoop debug events', () => {
     expect(tools[0]!.argsChars).toBe(JSON.stringify({ command: 'curl x' }).length)
     expect(String(tools[0]!.head)).toHaveLength(300)
 
-    const cleared = events.filter((e) => e.t === 'cleared')
-    expect(cleared[0]).toMatchObject({ round: 3, fromRound: 0, name: 'execute_command' })
+    expect(events.filter((e) => e.t === 'cleared')).toHaveLength(0)
 
     const rounds = events.filter((e) => e.t === 'round')
     expect(rounds).toHaveLength(5)
     expect(rounds[0]).toMatchObject({ round: 0, promptTokens: 100, toolCalls: ['execute_command'] })
   })
 
-  it('clears nothing while the prompt is under the trigger, then clears once over it', async () => {
-    const big = 'x'.repeat(3000)
-    const run = async (promptTokens: number) => {
-      const events: Array<Record<string, unknown>> = []
-      let round = 0
-      await runSharedToolLoop<Message, ProviderCall>({
-        initialMessages: [],
-        maxToolRounds: 10,
-        maxRequiredToolReprompts: 0,
-        mustCallTool: false,
-        streamRound: async () => {
-          round += 1
-          if (round <= 6) {
-            return {
-              content: '',
-              thinking: '',
-              toolCalls: [{ id: `c${round}`, name: 'execute_command', args: {} }],
-              usage: { prompt_eval_count: promptTokens, eval_count: 5 },
-            }
-          }
-          return { content: 'done', thinking: '', toolCalls: [] }
-        },
-        toSharedToolCalls: (calls) =>
-          calls.map((call) => ({ name: call.name, argsRaw: call.args, raw: call })),
-        appendAssistantWithToolCalls: ({ messages: target, content }) => {
-          target.push({ role: 'assistant', content })
-        },
-        appendToolResult: ({ messages: target, result }) => {
-          target.push({ role: 'tool', content: result })
-        },
-        appendToolRequiredReprompt: () => {},
-        executeToolCall: async () => big,
-        oldToolResultClearing: {
-          keepRecentRounds: 2,
-          minChars: 2000,
-          triggerPromptTokens: 50_000,
-          shouldClear: () => true,
-          placeholder: () => '[cleared]',
-        },
-        onDelta: () => {},
-        onDebugEvent: (e) => events.push(e as Record<string, unknown>),
-      })
-      return events.filter((e) => e.t === 'cleared')
-    }
-
-    expect(await run(20_000)).toHaveLength(0)
-    const cleared = await run(60_000)
-    expect(cleared.length).toBeGreaterThan(0)
-    expect(cleared[0]).toMatchObject({ fromRound: 0, promptTokens: 60_000 })
-  })
-
-  it('keeps one working-set message in context instead of one per round', async () => {
+  it('appends a changed injection and never rewrites an earlier one', async () => {
     const hints = ['A', 'A', 'B', 'B', 'B']
     let round = 0
     const sent: Message[][] = []
@@ -546,10 +488,15 @@ describe('runSharedToolLoop debug events', () => {
     })
 
     const last = sent[sent.length - 1]!
-    const full = last.filter((m) => m.content.startsWith('[Working memory]'))
-    expect(full).toEqual([{ role: 'user', content: '[Working memory] B' }])
-    // The 'A' copy was superseded in place; repeats of 'B' added nothing.
-    expect(last.filter((m) => m.content === WORKING_SET_SUPERSEDED_PLACEHOLDER)).toHaveLength(1)
+    // 'A' stays as sent, 'B' is appended once; repeats add nothing.
+    expect(last.filter((m) => m.content.startsWith('[Working memory]'))).toEqual([
+      { role: 'user', content: '[Working memory] A' },
+      { role: 'user', content: '[Working memory] B' },
+    ])
+    // Every request starts with the one before it: the prompt cache prefix never breaks.
+    for (let i = 1; i < sent.length; i++) {
+      expect(sent[i]!.slice(0, sent[i - 1]!.length)).toEqual(sent[i - 1])
+    }
   })
 
   it('a throwing debug sink does not break the turn', async () => {
