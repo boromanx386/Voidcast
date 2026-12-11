@@ -145,38 +145,6 @@ describe('planLoopReplay', () => {
     expect([...plan(chat([1_000, 1_000]).slice(1))]).toEqual(['a1'])
   })
 
-  it('keeps only the newest turn after a pause longer than the cache lifetime', () => {
-    const history = chat([1_000, 1_000, 1_000])
-    history[5].turnEndedAt = 1_000
-    const at = (now: number) => [
-      ...planLoopReplay({
-        history,
-        key: KEY,
-        maxTokens: 100_000,
-        newUserText: '',
-        now,
-        idleMs: 300_000,
-      }),
-    ]
-    expect(at(200_000)).toEqual(['a0', 'a1', 'a2'])
-    expect(at(400_000)).toEqual(['a2'])
-  })
-
-  it('still drops the newest turn after a pause when it alone is over half', () => {
-    const history = chat([1_000, 60_000])
-    history[3].turnEndedAt = 0
-    expect([
-      ...planLoopReplay({
-        history,
-        key: KEY,
-        maxTokens: 100_000,
-        newUserText: '',
-        now: 1e9,
-        idleMs: 1,
-      }),
-    ]).toEqual([])
-  })
-
   it('never drops a turn with an unlimited ratio (Claude Agent bridge)', () => {
     expect([
       ...planLoopReplay({

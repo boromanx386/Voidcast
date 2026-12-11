@@ -121,7 +121,6 @@ import type {
 } from '@/types/chat'
 import { recordTurnToolUse } from '@/lib/turnToolRecord'
 import {
-  LOOP_REPLAY_IDLE_MS,
   loopTranscriptKey,
   planLoopReplay,
   sanitizeTranscriptForStorage,
@@ -930,9 +929,7 @@ export function useChatAgent(deps: UseChatAgentDeps) {
         key: replayKey,
         maxTokens: resolveContextLimit(turnSettings).maxTokens,
         newUserText: text,
-        ...(toBridge
-          ? { ratio: Number.POSITIVE_INFINITY }
-          : { now: Date.now(), idleMs: LOOP_REPLAY_IDLE_MS }),
+        ...(toBridge ? { ratio: Number.POSITIVE_INFINITY } : {}),
       })
       const collapseIds = new Set(transcriptsToCollapse(activeHistory, replayIds))
       const withoutCollapsed = (list: UiMessage[]): UiMessage[] =>
