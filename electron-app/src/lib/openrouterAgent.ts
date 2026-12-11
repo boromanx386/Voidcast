@@ -174,15 +174,25 @@ export async function runOpenRouterChatWithTools(
     },
     guardRepoActionTruth: implementCoding,
     appendRuntimeRecalledImages: (messages, recalled) => {
+      const imageParts = recalled.map((x) => ({
+        type: 'image_url' as const,
+        image_url: { url: toBase64DataImageUri(x.base64, x.mime) },
+      }))
+      // Attach to the image_recall result itself. A separate user message mid-turn counts as a
+      // new query for templates such as Qwen's, which then drop earlier reasoning and the
+      // prompt cache falls back to the start of the turn.
+      for (let i = messages.length - 1; i >= 0; i--) {
+        const m = messages[i]
+        if (m.role === 'assistant') break
+        if (m.role !== 'tool' || m.name !== 'image_recall') continue
+        const own =
+          typeof m.content === 'string' ? [{ type: 'text' as const, text: m.content }] : []
+        m.content = [...own, { type: 'text', text: RECALLED_IMAGE_ROUND_MESSAGE }, ...imageParts]
+        return [i]
+      }
       messages.push({
         role: 'user',
-        content: [
-          { type: 'text', text: RECALLED_IMAGE_ROUND_MESSAGE },
-          ...recalled.map((x) => ({
-            type: 'image_url' as const,
-            image_url: { url: toBase64DataImageUri(x.base64, x.mime) },
-          })),
-        ],
+        content: [{ type: 'text', text: RECALLED_IMAGE_ROUND_MESSAGE }, ...imageParts],
       })
     },
     collectRecalledImages: async ({ name, argsRaw }) => {

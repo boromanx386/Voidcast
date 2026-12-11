@@ -52,7 +52,8 @@ export type OpenRouterMessage =
       /** Provider-native reasoning replayed within the same turn; never sent as-is. */
       reasoning_items?: ProviderReasoningItem[]
     }
-  | { role: 'tool'; content: string; tool_call_id: string; name?: string }
+  // Parts only for image_recall: pixels ride in the tool result, not a mid-turn user message.
+  | { role: 'tool'; content: string | OpenRouterContentPart[]; tool_call_id: string; name?: string }
 
 /**
  * Reasoning the provider accepts back only in its own signed or encrypted form. Each

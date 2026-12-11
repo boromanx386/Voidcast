@@ -34,11 +34,12 @@ function withoutImagesOllama(m: OllamaApiMessage): OllamaApiMessage {
 }
 
 function withoutImagesOpenRouter(m: OpenRouterMessage): OpenRouterMessage {
-  if (m.role !== 'user' || typeof m.content === 'string') return m
+  if (m.role !== 'user' && m.role !== 'tool') return m
+  if (typeof m.content === 'string') return m
   if (!m.content.some((p) => p.type === 'image_url')) return m
   const parts: OpenRouterContentPart[] = m.content.filter((p) => p.type === 'text')
   parts.push({ type: 'text', text: IMAGE_NOTE })
-  return { role: 'user', content: parts }
+  return { ...m, content: parts }
 }
 
 /**

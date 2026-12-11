@@ -236,6 +236,77 @@ describe('runSharedToolLoop recalled images', () => {
     expect(reported[0]!.message.content).toContain('second chart says 140')
   })
 
+  it('tracks pixels attached to an existing tool result and keeps its text when stripped', async () => {
+    type Part = { type: string; text?: string; image_url?: { url: string } }
+    type PartMessage = { role: string; content: string | Part[] }
+    let round = 0
+    const seen: PartMessage[][] = []
+    await runSharedToolLoop<PartMessage, ProviderCall>({
+      initialMessages: [],
+      maxToolRounds: 5,
+      maxRequiredToolReprompts: 0,
+      mustCallTool: false,
+      streamRound: async ({ messages }) => {
+        seen.push(JSON.parse(JSON.stringify(messages)) as PartMessage[])
+        round += 1
+        if (round === 1) {
+          return {
+            content: '',
+            thinking: '',
+            toolCalls: [{ id: 'r', name: 'image_recall', args: {} }],
+          }
+        }
+        if (round <= 3) {
+          return {
+            content: '',
+            thinking: '',
+            toolCalls: [{ id: `f${round}`, name: 'read_file', args: {} }],
+          }
+        }
+        return { content: 'done', thinking: '', toolCalls: [] }
+      },
+      toSharedToolCalls: (calls) =>
+        calls.map((call) => ({ name: call.name, argsRaw: call.args, raw: call })),
+      appendAssistantWithToolCalls: ({ messages, content }) => {
+        messages.push({ role: 'assistant', content })
+      },
+      appendToolResult: ({ messages, name, result }) => {
+        messages.push({ role: 'tool', content: `${name}:${result}` })
+      },
+      appendToolRequiredReprompt: () => {},
+      executeToolCall: async () => 'ok',
+      collectRecalledImages: ({ name }) =>
+        name === 'image_recall'
+          ? [{ base64: 'CCCC', mime: 'image/png', digest: '- img_1: seen' }]
+          : [],
+      appendRuntimeRecalledImages: (messages, recalled) => {
+        const i = messages.length - 1
+        const own = messages[i]!.content as string
+        messages[i]!.content = [
+          { type: 'text', text: own },
+          { type: 'text', text: 'pixels' },
+          ...recalled.map((x) => ({ type: 'image_url', image_url: { url: x.base64 } })),
+        ]
+        return [i]
+      },
+      onDelta: () => {},
+    })
+
+    const hasPixels = (snapshot: PartMessage[]) =>
+      snapshot.some(
+        (m) => Array.isArray(m.content) && m.content.some((p) => p.type === 'image_url'),
+      )
+    // No extra user message: the image rides in the tool result.
+    expect(seen[1]!.filter((m) => m.role === 'user')).toHaveLength(0)
+    expect(hasPixels(seen[1]!)).toBe(true)
+    expect(hasPixels(seen[2]!)).toBe(true)
+    expect(hasPixels(seen[3]!)).toBe(false)
+    const stripped = seen[3]!.find((m) => m.role === 'tool' && Array.isArray(m.content))
+    const texts = (stripped!.content as Part[]).map((p) => p.text)
+    expect(texts[0]).toBe('image_recall:ok')
+    expect(texts[1]).toContain('- img_1: seen')
+  })
+
   it('still supports the one-round ephemeral mode when asked explicitly', async () => {
     let round = 0
     const seen: ImgMessage[][] = []

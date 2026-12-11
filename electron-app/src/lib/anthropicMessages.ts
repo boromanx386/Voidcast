@@ -74,7 +74,7 @@ export type AnthropicToolUseBlock = {
 export type AnthropicToolResultBlock = {
   type: 'tool_result'
   tool_use_id: string
-  content: string
+  content: string | Array<AnthropicTextBlock | AnthropicImageBlock>
   cache_control?: CacheControl
 }
 export type AnthropicThinkingBlock = {
@@ -236,7 +236,11 @@ export function openRouterMessagesToAnthropic(messages: OpenRouterMessage[]): {
       continue
     }
     if (m.role === 'tool') {
-      push('user', [{ type: 'tool_result', tool_use_id: m.tool_call_id, content: m.content ?? '' }])
+      const content =
+        typeof m.content === 'string' || m.content == null
+          ? (m.content ?? '')
+          : (userContentToBlocks(m.content) as Array<AnthropicTextBlock | AnthropicImageBlock>)
+      push('user', [{ type: 'tool_result', tool_use_id: m.tool_call_id, content }])
       continue
     }
     if (m.role === 'assistant') {

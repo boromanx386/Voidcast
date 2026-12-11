@@ -191,11 +191,19 @@ export function openRouterMessagesToResponses(messages: OpenRouterMessage[]): {
     }
 
     if (m.role === 'tool') {
-      input.push({
-        type: 'function_call_output',
-        call_id: m.tool_call_id,
-        output: m.content ?? '',
-      })
+      if (typeof m.content === 'string' || m.content == null) {
+        input.push({
+          type: 'function_call_output',
+          call_id: m.tool_call_id,
+          output: m.content ?? '',
+        })
+        continue
+      }
+      // function_call_output takes a string here, so recalled pixels follow as a user item.
+      const text = m.content.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('\n\n')
+      input.push({ type: 'function_call_output', call_id: m.tool_call_id, output: text })
+      const images = toResponseContent(m.content.filter((p) => p.type === 'image_url'))
+      if (images.length) input.push({ type: 'message', role: 'user', content: images })
       continue
     }
 

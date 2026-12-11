@@ -356,7 +356,7 @@ export const handleImageRecall: ToolHandlerFn = async (args, ctx) => {
       source: x.recallSource,
     })),
     ...(recall.errors.length > 0 ? { errors: recall.errors } : {}),
-    note: 'The image pixels arrive in the next message and stay visible for the next two rounds. Write down what you need from them within that time; afterwards only your notes remain.',
+    note: 'The image pixels are attached right after this result and stay visible for the next two rounds. Write down what you need from them within that time; afterwards only your notes remain.',
   }
   return JSON.stringify(payload)
 }

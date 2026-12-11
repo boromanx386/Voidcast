@@ -76,7 +76,8 @@ function stripRecalledImagePayload(
 
   if (parts && hasImageParts) {
     const kept = parts.filter((p) => p?.type !== 'image_url')
-    const textPart = kept.find((p) => p?.type === 'text')
+    // The last text part is the image note; a tool result keeps its own text before it.
+    const textPart = kept.filter((p) => p?.type === 'text').pop()
     if (textPart) textPart.text = text
     else kept.unshift({ type: 'text', text })
     msg.content = kept
@@ -206,7 +207,15 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
    * repo work unless a successful file/shell/git mutation occurred this turn.
    */
   guardRepoActionTruth?: boolean
-  appendRuntimeRecalledImages?: (messages: TMessage[], recalled: RecalledImagePayload[]) => void
+  /**
+   * Put recalled pixels into the conversation. Return the indices of messages that now carry
+   * them when an existing message was changed (e.g. the image_recall tool result); otherwise
+   * every message appended by the call is tracked.
+   */
+  appendRuntimeRecalledImages?: (
+    messages: TMessage[],
+    recalled: RecalledImagePayload[],
+  ) => number[] | void
   collectRecalledImages?: (ctx: {
     name: string
     argsRaw: string | Record<string, unknown> | undefined
@@ -752,9 +761,15 @@ export async function runSharedToolLoop<
             ? [RECALLED_IMAGE_DIGEST_HEADER, ...digestLines].join('\n')
             : RECALLED_IMAGE_PLACEHOLDER
         const beforeImagePushLen = messages.length
-        params.appendRuntimeRecalledImages(messages, consumed)
+        const changed = params.appendRuntimeRecalledImages(messages, consumed)
         if (keepRecalledImageRounds !== -1) {
-          for (let i = beforeImagePushLen; i < messages.length; i++) {
+          const indices = Array.isArray(changed)
+            ? changed
+            : Array.from(
+                { length: messages.length - beforeImagePushLen },
+                (_, k) => beforeImagePushLen + k,
+              )
+          for (const i of indices) {
             recalledImageRecords.push({ index: i, round, cleared: false, digest: digestBlock })
           }
         }
