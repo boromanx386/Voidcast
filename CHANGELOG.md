@@ -28,6 +28,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Links stay in the agent's context**: when the model answered without calling a tool and the turn went on, every `http(s)` link in that turn's earlier messages was replaced with `[URL removed]`. It was meant to stop a model reusing made-up image links, but it also took real links out of search results and docs, and it rewrote messages already sent, which broke the prompt cache; on local servers that can only resume from a checkpoint the whole context was read again. The rewrite is gone.
+
 - **The agent no longer serves its pages on Voidcast's port**: asked to preview a site, a model started `python -m http.server 8765`. 8765 is the tools server, so `localhost:8765` showed the tools server, the site answered only on `[::1]`, and the model spent about a dozen rounds working that out. The `execute_command` description now says that 8765, 8799 and 8800 belong to Voidcast and that its own servers go on another port.
 
 - **GIT tab**: merge commits show the files changed against their first parent. Diffs preserve renames and work from project subfolders, including for filenames with spaces or special characters. The patch follows the latest file selection, ordinary edits keep older pages loaded, and folders outside Git show an empty history.

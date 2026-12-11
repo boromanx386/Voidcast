@@ -10,22 +10,6 @@ import { shouldEvictOldToolResult } from '@/lib/codingSubAgent'
 import { sanitizeImageToolResultForLlm } from '@/lib/openrouterImage'
 import type { ProviderReasoningItem } from '@/lib/openrouter'
 
-/** Strip all http(s) URLs from message content so the model can't recycle
- *  hallucinated URLs from previous rounds when it skips tool calls. Earlier turns keep their
- *  URLs on purpose: they are replayed byte-identical for the prompt cache. */
-function stripUrlsFromMessages(
-  messages: Array<{ content?: string | unknown }>,
-  /** Only this turn's rounds: earlier turns are replayed verbatim and must stay byte-identical. */
-  from: number,
-): void {
-  const urlRegex = /https?:\/\/[^\s)>]+/g
-  for (const msg of messages.slice(from)) {
-    if (typeof msg.content === 'string') {
-      msg.content = msg.content.replace(urlRegex, '[URL removed]')
-    }
-  }
-}
-
 /**
  * Fallback text when an ephemeral image payload is dropped and no per-image
  * digest is available.
@@ -662,8 +646,6 @@ export async function runSharedToolLoop<
     }
 
     if (validCalls.length === 0) {
-      stripUrlsFromMessages(messages, params.initialMessages.length)
-
       const handled = await params.onNoToolCalls?.({
         round,
         messages,
