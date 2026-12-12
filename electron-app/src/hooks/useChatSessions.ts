@@ -422,6 +422,10 @@ export function useChatSessions(deps: ChatSessionsDeps) {
     scheduleSaveChatSessions({ sessions, activeSessionId })
   }, [sessions, activeSessionId, sessionsHydrated])
 
+  // A new chat locks to the model it starts on: otherwise switching the model in another chat
+  // would retarget this one's next turn. The padlock can still release it.
+  const firstPromptModelLock: string | undefined = currentPinnedModelId(settings) || undefined
+
   // Keep sessions[] in sync with the active chat. Sticky ids come from claimSessionIdForDraft
   // (on Send) so background multi-chat always has a sidebar row; autoSave OFF uses unsaved:true
   // (memory only until Save). AutoSave ON still creates if claim was skipped.
@@ -442,6 +446,7 @@ export function useChatSessions(deps: ChatSessionsDeps) {
         updatedAt: now,
         messages,
         thinkLevel: pendingNewSessionThinkLevel,
+        model: firstPromptModelLock,
         hiddenContextSummary: hiddenContextSummary.trim() || undefined,
         contextCompressedThroughIndex: hiddenContextSummary.trim()
           ? contextCompressedThroughIndex
@@ -482,6 +487,7 @@ export function useChatSessions(deps: ChatSessionsDeps) {
           messages,
           thinkLevel: pendingNewSessionThinkLevel,
           agentMode: pendingNewSessionAgentMode ?? normalizeAgentChatMode(settings.agentMode),
+          model: firstPromptModelLock,
           hiddenContextSummary: nextHiddenContextSummary,
           contextCompressedThroughIndex: nextCompressedThrough,
           codingContextMemo: nextMemo,
@@ -548,6 +554,7 @@ export function useChatSessions(deps: ChatSessionsDeps) {
     sessionsHydrated,
     settings.autoSaveChat,
     pendingNewSessionThinkLevel,
+    firstPromptModelLock,
   ])
 
   const activeSessionUseLongMemory = settings.longMemoryDefaultEnabled
@@ -601,6 +608,7 @@ export function useChatSessions(deps: ChatSessionsDeps) {
         messages: [],
         thinkLevel: pendingNewSessionThinkLevel,
         agentMode: pendingNewSessionAgentMode ?? normalizeAgentChatMode(settings.agentMode),
+        model: firstPromptModelLock,
         codingContextMemo: normalizeCodingContextMemo(codingContextMemo, projectPath),
         codingProjectPath: projectPath || undefined,
         imageVisionCache: normalizeImageVisionCache(imageVisionCache),
@@ -620,6 +628,7 @@ export function useChatSessions(deps: ChatSessionsDeps) {
     pendingNewSessionAgentMode,
     codingContextMemo,
     imageVisionCache,
+    firstPromptModelLock,
   ])
 
   /** Apply coding memo patches for a background (non-visible) session. */
