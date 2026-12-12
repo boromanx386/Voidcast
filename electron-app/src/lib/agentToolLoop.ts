@@ -22,24 +22,7 @@ export const RECALLED_IMAGE_DIGEST_HEADER =
 
 /** Carried by the raw recalled-image payload itself (agents append it). */
 export const RECALLED_IMAGE_ROUND_MESSAGE =
-  'Recalled image(s) attached — visible for the next two rounds. Write down what you need from them within that time (what you see, numbers, text, layout, problems); the pixels are then removed and only your notes remain. Call image_recall again if you need another look later.'
-
-/** Longest slice of the model's own notes kept in the digest once pixels are dropped. */
-const RECALLED_IMAGE_NOTES_MAX_CHARS = 600
-
-/**
- * What the model wrote in the round it saw the image. Reasoning models often look at
- * the image only in their thinking, which is not replayed to the provider, so
- * without this the digest is the only trace of what they saw.
- */
-function recalledImageNotes(content: string, thinking: string): string {
-  const source = thinking.trim() || content.trim()
-  const flat = source.replace(/\s+/g, ' ').trim()
-  if (!flat) return ''
-  return flat.length > RECALLED_IMAGE_NOTES_MAX_CHARS
-    ? `${flat.slice(0, RECALLED_IMAGE_NOTES_MAX_CHARS)}…`
-    : flat
-}
+  'Recalled image(s) attached — visible for the next two rounds. Write down what you need from them within that time (what you see, numbers, text, layout, problems); the pixels are then removed, and what you wrote about them stays in the conversation. Call image_recall again if you need another look later.'
 
 /** A recalled image pushed into the conversation. */
 export type RecalledImagePayload = {
@@ -382,13 +365,10 @@ export async function runSharedToolLoop<
     cleared: boolean
     /** Digest block left in place once the raw pixels are dropped. */
     digest?: string
-    /** The model's own notes from the round that saw the pixels. */
-    notes?: string
   }> = []
-  const recalledImageDigest = (rec: { digest?: string; notes?: string }): string | undefined =>
-    rec.notes
-      ? `${rec.digest ?? RECALLED_IMAGE_PLACEHOLDER}\nYour notes from the round you saw it: ${rec.notes}`
-      : rec.digest
+  // What the model made of the image stays in its own replies from those rounds; the digest
+  // only says which image was here and how to see it again.
+  const recalledImageDigest = (rec: { digest?: string }): string | undefined => rec.digest
   // The replay keeps the digest the next round would have swapped in, not a generic note.
   const reportUnclearedRecalledImages = (): void => {
     if (!params.onRecalledImageDigest) return
@@ -474,15 +454,6 @@ export async function runSharedToolLoop<
     }
 
     recordRoundUsage(usage)
-    // Notes refresh while the pixels are still in context, so the digest left
-    // behind carries the latest round's notes, not just the first one's.
-    for (const rec of recalledImageRecords) {
-      if (rec.cleared || round - rec.round < 1) continue
-      if (keepRecalledImageRounds < 2 && rec.notes !== undefined) continue
-      const notes = recalledImageNotes(content ?? '', thinking)
-      if (notes) rec.notes = notes
-      else if (rec.notes === undefined && round - rec.round === 1) rec.notes = notes
-    }
     const sharedCalls = params.toSharedToolCalls(toolCalls)
     const validCalls = sharedCalls
       .filter((x) => Boolean(x.name))

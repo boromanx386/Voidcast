@@ -131,7 +131,7 @@ describe('runSharedToolLoop turn usage', () => {
 describe('runSharedToolLoop recalled images', () => {
   type ImgMessage = { role: string; content: string; images?: string[] }
 
-  it('keeps recalled pixels for two rounds by default, then drops them to a digest with the latest notes', async () => {
+  it('keeps recalled pixels for two rounds by default, then drops them to a digest', async () => {
     const reported: Array<{ index: number; message: ImgMessage }> = []
     let round = 0
     const seen: ImgMessage[][] = []
@@ -214,26 +214,26 @@ describe('runSharedToolLoop recalled images', () => {
     expect(pixelMessages(seen[2]!)[0]?.images).toEqual(['BBBB1'])
 
     // Third round after the first recall: its pixels are gone, the message is
-    // a digest carrying the latest notes it collected, and the second recall
-    // is the only pixel-carrying message.
+    // its digest, and the second recall is the only pixel-carrying message.
+    // The model's own text about the image stays in its replies, not the digest.
     expect(pixelMessages(seen[3]!)).toHaveLength(1)
     expect(pixelMessages(seen[3]!)[0]?.images).toEqual(['BBBB2'])
     const firstDigest = seen[3]!.find(
       (m) => m.role === 'user' && (m.content ?? '').includes('- img_1 (shot.png): seen'),
     )
     expect(firstDigest?.images).toEqual([])
-    expect(firstDigest?.content).toContain('Score is actually 140')
+    expect(firstDigest?.content).not.toContain('Score is actually 140')
 
     // The second recall also gets its two rounds.
     expect(pixelMessages(seen[4]!)).toHaveLength(1)
     expect(pixelMessages(seen[4]!)[0]?.images).toEqual(['BBBB2'])
 
     // Turn end: only the second image is still uncleared, and it is reported
-    // as its digest with the latest notes.
+    // as its digest.
     expect(reported).toHaveLength(1)
     expect(reported[0]!.message.images ?? []).toEqual([])
     expect(reported[0]!.message.content).toContain('- img_2 (shot.png): seen')
-    expect(reported[0]!.message.content).toContain('second chart says 140')
+    expect(reported[0]!.message.content).not.toContain('second chart says 140')
   })
 
   it('tracks pixels attached to an existing tool result and keeps its text when stripped', async () => {
@@ -361,9 +361,7 @@ describe('runSharedToolLoop recalled images', () => {
     const afterDrop = seen[2]!.find((m) => m.role === 'user')
     expect(afterDrop?.images).toEqual([])
     expect(afterDrop?.content).toContain('- img_1 (shot.png): seen')
-    expect(afterDrop?.content).toContain(
-      'Your notes from the round you saw it: The screenshot shows score 40',
-    )
+    expect(afterDrop?.content).not.toContain('The screenshot shows score 40')
   })
 })
 

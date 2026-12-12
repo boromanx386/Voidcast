@@ -296,7 +296,8 @@ describe('runSharedToolLoop recalled image at the end of a turn', () => {
     expect(reported[0].index).toBe(3)
     expect(reported[0].message.images ?? []).toEqual([])
     expect(reported[0].message.content).toContain('screenshot.png')
-    expect(reported[0].message.content).toContain('red error banner')
+    // What the model wrote about the image stays in its reply, not in the digest.
+    expect(reported[0].message.content).not.toContain('red error banner')
   })
 })
 
