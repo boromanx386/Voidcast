@@ -1,6 +1,6 @@
 import { getLlmProvider } from '@/lib/llmProviders'
 import type { OllamaApiMessage } from '@/lib/ollama'
-import type { OpenRouterContentPart, OpenRouterMessage } from '@/lib/openrouter'
+import type { OpenRouterMessage } from '@/lib/openrouter'
 import type { AppSettings } from '@/lib/settings'
 import type { LoopTranscript, UiMessage } from '@/types/chat'
 
@@ -12,9 +12,6 @@ import type { LoopTranscript, UiMessage } from '@/types/chat'
 
 /** Earlier turns are replayed while the request stays within this share of the context window. */
 export const LOOP_REPLAY_MAX_RATIO = 0.5
-
-const IMAGE_NOTE =
-  '[Image(s) were attached here; they are not repeated. Use image_recall to look again.]'
 
 /** Which model a transcript belongs to: replaying it to another model would mix wire formats. */
 export function loopTranscriptKey(
@@ -41,30 +38,6 @@ export function approxTranscriptTokens(messages: readonly unknown[]): number {
     return value
   })
   return Math.ceil(text.length / 4) + images * APPROX_IMAGE_TOKENS
-}
-
-function withoutImagesOllama(m: OllamaApiMessage): OllamaApiMessage {
-  if (m.role !== 'user' || !m.images?.length) return m
-  return { role: 'user', content: m.content ? `${m.content}\n\n${IMAGE_NOTE}` : IMAGE_NOTE }
-}
-
-function withoutImagesOpenRouter(m: OpenRouterMessage): OpenRouterMessage {
-  if (m.role !== 'user' && m.role !== 'tool') return m
-  if (typeof m.content === 'string') return m
-  if (!m.content.some((p) => p.type === 'image_url')) return m
-  const parts: OpenRouterContentPart[] = m.content.filter((p) => p.type === 'text')
-  parts.push({ type: 'text', text: IMAGE_NOTE })
-  return { ...m, content: parts }
-}
-
-/**
- * The transcript without image bytes, for saving to disk: images would blow the storage
- * quota. Only a replay after a restart sees the note instead of the image.
- */
-export function transcriptWithoutImages(t: LoopTranscript): LoopTranscript {
-  return t.format === 'ollama'
-    ? { ...t, messages: t.messages.map(withoutImagesOllama) }
-    : { ...t, messages: t.messages.map(withoutImagesOpenRouter) }
 }
 
 /**

@@ -156,7 +156,7 @@ describe('chat sessions IndexedDB storage', () => {
     expect(loaded.sessions).toMatchObject([chat])
   })
 
-  it('saves replay transcripts without image bytes', async () => {
+  it('saves replay transcripts with their images, so the cache holds after a restart', async () => {
     const s = makeSession({
       id: 'img',
       title: 'Images',
@@ -176,11 +176,9 @@ describe('chat sessions IndexedDB storage', () => {
       ],
     })
     await saveChatSessions({ sessions: [s], activeSessionId: 'img' })
-    expect(s.messages[1].loopTranscript?.messages[0]).toHaveProperty('images')
     const loaded = await loadChatSessions()
     const t = loaded.sessions[0].messages[1].loopTranscript
-    expect(t?.messages[0]).not.toHaveProperty('images')
-    expect(t?.messages[0].content).toContain('look')
+    expect(t?.messages[0]).toEqual({ role: 'user', content: 'look', images: ['AAAA'] })
   })
 
   it('round-trips two sessions', async () => {

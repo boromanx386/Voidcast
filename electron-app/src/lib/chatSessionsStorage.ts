@@ -6,7 +6,6 @@ import {
   idbPutSessionsAndMeta,
 } from '@/lib/chatSessionsIndexedDb'
 import { normalizeImageVisionCache } from '@/lib/imageVisionCache'
-import { transcriptWithoutImages } from '@/lib/loopTranscript'
 import { normalizePlanArtifact } from '@/lib/planArtifact'
 import { normalizeSubAgentActivity } from '@/lib/subAgentPanelState'
 import type { ChatSession, ChatSessionsState, UiMessage } from '@/types/chat'
@@ -21,9 +20,6 @@ function stripImagesForPersistence(msg: UiMessage): UiMessage {
           const { images: _i, imageMimes: _m, ...rest } = msg
           return rest
         })()
-  if (base.loopTranscript) {
-    base = { ...base, loopTranscript: transcriptWithoutImages(base.loopTranscript) }
-  }
   if (base.generatedImageUrls?.length) {
     const generatedImageUrls = base.generatedImageUrls.filter((u) => !u.startsWith('data:image/'))
     base =

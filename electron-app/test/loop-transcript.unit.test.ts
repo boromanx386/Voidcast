@@ -5,7 +5,6 @@ import { buildOllamaMessages, type HistoryTurn } from '../src/lib/chatMessages'
 import {
   planLoopReplay,
   sanitizeTranscriptForStorage,
-  transcriptWithoutImages,
   transcriptWithoutReasoning,
   transcriptsToCollapse,
 } from '../src/lib/loopTranscript'
@@ -98,32 +97,6 @@ describe('sanitizeTranscriptForStorage', () => {
     ])!
     expect(a.approxTokens).toBe(b.approxTokens)
     expect(a.approxTokens).toBeLessThan(2_000)
-  })
-})
-
-describe('transcriptWithoutImages', () => {
-  it('replaces image bytes with a note in both formats', () => {
-    const o = transcriptWithoutImages(
-      sanitizeTranscriptForStorage(KEY, 'ollama', [
-        { role: 'user', content: 'see', images: ['AAAA'] },
-      ])!,
-    )
-    expect(o.messages[0]).not.toHaveProperty('images')
-    expect(o.messages[0].content).toContain('image_recall')
-    const r = transcriptWithoutImages(
-      sanitizeTranscriptForStorage(KEY, 'openrouter', [
-        {
-          role: 'tool',
-          tool_call_id: 'c1',
-          content: [
-            { type: 'text', text: 'recalled' },
-            { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
-          ],
-        },
-      ] as OpenRouterMessage[])!,
-    )
-    expect(JSON.stringify(r.messages)).not.toContain('base64')
-    expect(JSON.stringify(r.messages)).toContain('recalled')
   })
 })
 
