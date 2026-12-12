@@ -156,6 +156,33 @@ describe('chat sessions IndexedDB storage', () => {
     expect(loaded.sessions).toMatchObject([chat])
   })
 
+  it('saves replay transcripts without image bytes', async () => {
+    const s = makeSession({
+      id: 'img',
+      title: 'Images',
+      messages: [
+        { id: 'u1', role: 'user', content: 'look' },
+        {
+          id: 'a1',
+          role: 'assistant',
+          content: 'seen',
+          loopTranscript: {
+            key: 'k',
+            format: 'ollama',
+            approxTokens: 10,
+            messages: [{ role: 'user', content: 'look', images: ['AAAA'] }],
+          },
+        },
+      ],
+    })
+    await saveChatSessions({ sessions: [s], activeSessionId: 'img' })
+    expect(s.messages[1].loopTranscript?.messages[0]).toHaveProperty('images')
+    const loaded = await loadChatSessions()
+    const t = loaded.sessions[0].messages[1].loopTranscript
+    expect(t?.messages[0]).not.toHaveProperty('images')
+    expect(t?.messages[0].content).toContain('look')
+  })
+
   it('round-trips two sessions', async () => {
     const a = makeSession({ id: 'a', title: 'Alpha', updatedAt: 200 })
     const b = makeSession({ id: 'b', title: 'Beta', updatedAt: 100 })

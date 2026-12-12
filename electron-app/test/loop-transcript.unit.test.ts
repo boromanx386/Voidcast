@@ -5,6 +5,7 @@ import { buildOllamaMessages, type HistoryTurn } from '../src/lib/chatMessages'
 import {
   planLoopReplay,
   sanitizeTranscriptForStorage,
+  transcriptWithoutImages,
   transcriptWithoutReasoning,
   transcriptsToCollapse,
 } from '../src/lib/loopTranscript'
@@ -38,7 +39,7 @@ function chat(sizes: Array<number | null>, extra: Partial<LoopTranscript> = {}):
 }
 
 describe('sanitizeTranscriptForStorage', () => {
-  it('drops images, keeps reasoning, trims an unanswered call', () => {
+  it('keeps images and reasoning, trims an unanswered call', () => {
     const messages: OpenRouterMessage[] = [
       {
         role: 'user',
@@ -69,7 +70,7 @@ describe('sanitizeTranscriptForStorage', () => {
     ]
     const t = sanitizeTranscriptForStorage(KEY, 'openrouter', messages)!
     expect(t.messages).toHaveLength(3)
-    expect(JSON.stringify(t.messages)).not.toContain('base64')
+    expect(JSON.stringify(t.messages[0])).toContain('base64,AAAA')
     expect(JSON.stringify(t.messages[0])).toContain('look')
     const asst = t.messages[1] as Record<string, unknown>
     expect(asst.reasoning).toBe('thinking out loud')
@@ -77,14 +78,52 @@ describe('sanitizeTranscriptForStorage', () => {
     expect(t.approxTokens).toBeGreaterThan(0)
   })
 
-  it('replaces Ollama image bytes and keeps thinking', () => {
+  it('keeps Ollama image bytes and thinking', () => {
     const messages: OllamaApiMessage[] = [
       { role: 'user', content: 'see', images: ['AAAA'] },
       { role: 'assistant', content: 'ok', thinking: 'hmm' },
     ]
     const t = sanitizeTranscriptForStorage(KEY, 'ollama', messages)!
-    expect(t.messages[0]).not.toHaveProperty('images')
+    expect(t.messages[0]).toEqual({ role: 'user', content: 'see', images: ['AAAA'] })
     expect(t.messages[1]).toEqual({ role: 'assistant', content: 'ok', thinking: 'hmm' })
+  })
+
+  it('counts an image as a fixed size, not by its base64 length', () => {
+    const big = 'A'.repeat(400_000)
+    const a = sanitizeTranscriptForStorage(KEY, 'ollama', [
+      { role: 'user', content: 'see', images: [big] },
+    ])!
+    const b = sanitizeTranscriptForStorage(KEY, 'ollama', [
+      { role: 'user', content: 'see', images: ['A'] },
+    ])!
+    expect(a.approxTokens).toBe(b.approxTokens)
+    expect(a.approxTokens).toBeLessThan(2_000)
+  })
+})
+
+describe('transcriptWithoutImages', () => {
+  it('replaces image bytes with a note in both formats', () => {
+    const o = transcriptWithoutImages(
+      sanitizeTranscriptForStorage(KEY, 'ollama', [
+        { role: 'user', content: 'see', images: ['AAAA'] },
+      ])!,
+    )
+    expect(o.messages[0]).not.toHaveProperty('images')
+    expect(o.messages[0].content).toContain('image_recall')
+    const r = transcriptWithoutImages(
+      sanitizeTranscriptForStorage(KEY, 'openrouter', [
+        {
+          role: 'tool',
+          tool_call_id: 'c1',
+          content: [
+            { type: 'text', text: 'recalled' },
+            { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } },
+          ],
+        },
+      ] as OpenRouterMessage[])!,
+    )
+    expect(JSON.stringify(r.messages)).not.toContain('base64')
+    expect(JSON.stringify(r.messages)).toContain('recalled')
   })
 })
 
@@ -291,6 +330,7 @@ describe('runSharedToolLoop recalled image at the end of a turn', () => {
       },
       onDelta: () => {},
       onRecalledImageDigest: (index, message) => reported.push({ index, message }),
+      keepRecalledImageRounds: 2,
     })
     expect(reported).toHaveLength(1)
     expect(reported[0].index).toBe(3)

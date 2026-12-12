@@ -24,8 +24,23 @@ export function loopTranscriptKey(
   return `${settings.llmProvider}:${ref}`
 }
 
+/** Rough tokens one image costs a provider; its base64 length says nothing about that. */
+const APPROX_IMAGE_TOKENS = 1600
+
 export function approxTranscriptTokens(messages: readonly unknown[]): number {
-  return Math.ceil(JSON.stringify(messages).length / 4)
+  let images = 0
+  const text = JSON.stringify(messages, (key, value: unknown) => {
+    if (key === 'images' && Array.isArray(value)) {
+      images += value.length
+      return []
+    }
+    if (key === 'image_url') {
+      images++
+      return ''
+    }
+    return value
+  })
+  return Math.ceil(text.length / 4) + images * APPROX_IMAGE_TOKENS
 }
 
 function withoutImagesOllama(m: OllamaApiMessage): OllamaApiMessage {
@@ -40,6 +55,16 @@ function withoutImagesOpenRouter(m: OpenRouterMessage): OpenRouterMessage {
   const parts: OpenRouterContentPart[] = m.content.filter((p) => p.type === 'text')
   parts.push({ type: 'text', text: IMAGE_NOTE })
   return { ...m, content: parts }
+}
+
+/**
+ * The transcript without image bytes, for saving to disk: images would blow the storage
+ * quota. Only a replay after a restart sees the note instead of the image.
+ */
+export function transcriptWithoutImages(t: LoopTranscript): LoopTranscript {
+  return t.format === 'ollama'
+    ? { ...t, messages: t.messages.map(withoutImagesOllama) }
+    : { ...t, messages: t.messages.map(withoutImagesOpenRouter) }
 }
 
 /**
@@ -71,8 +96,8 @@ function dropUnansweredToolCalls<T>(messages: T[]): T[] {
 
 /**
  * The transcript to store, from the loop's own messages starting at the as-sent user message.
- * Images leave (they live one turn, as everywhere else). Reasoning stays, text or signed: it
- * was in every later request of the turn, and dropping it would break the cache right there.
+ * Images and reasoning stay, text or signed: both were in every later request of the turn,
+ * and dropping either would break the cache right there.
  */
 export function sanitizeTranscriptForStorage(
   key: string,
@@ -81,16 +106,12 @@ export function sanitizeTranscriptForStorage(
 ): LoopTranscript | undefined {
   if (!messages.length) return undefined
   if (format === 'ollama') {
-    const clean = dropUnansweredToolCalls(
-      (messages as OllamaApiMessage[]).map((m) => withoutImagesOllama(m)),
-    )
+    const clean = dropUnansweredToolCalls([...(messages as OllamaApiMessage[])])
     return clean.length
       ? { key, format, messages: clean, approxTokens: approxTranscriptTokens(clean) }
       : undefined
   }
-  const clean = dropUnansweredToolCalls(
-    (messages as OpenRouterMessage[]).map((m) => withoutImagesOpenRouter(m)),
-  )
+  const clean = dropUnansweredToolCalls([...(messages as OpenRouterMessage[])])
   return clean.length
     ? { key, format, messages: clean, approxTokens: approxTranscriptTokens(clean) }
     : undefined

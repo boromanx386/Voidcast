@@ -22,7 +22,7 @@ export const RECALLED_IMAGE_DIGEST_HEADER =
 
 /** Carried by the raw recalled-image payload itself (agents append it). */
 export const RECALLED_IMAGE_ROUND_MESSAGE =
-  'Recalled image(s) attached — visible for the next two rounds. Write down what you need from them within that time (what you see, numbers, text, layout, problems); the pixels are then removed, and what you wrote about them stays in the conversation. Call image_recall again if you need another look later.'
+  'Recalled image(s) attached. They stay in the conversation, so you can look back at them in later rounds and turns.'
 
 /** A recalled image pushed into the conversation. */
 export type RecalledImagePayload = {
@@ -206,10 +206,9 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
   }) => RecalledImagePayload[] | Promise<RecalledImagePayload[]>
   /**
    * How many streamRound calls may carry the raw recalled-image base64 payload.
-   * 2 (default): pixels stay for the two rounds right after image_recall, then
-   * the message becomes its digest. 1 = ephemeral (one round), 0 = never
-   * inject raw bytes (text-only recall), -1 = legacy (bytes stay for the
-   * whole turn).
+   * -1 (default): the pixels stay, so no request rewrites an earlier one and the
+   * prompt cache holds. N > 0: they stay N rounds, then the message becomes its
+   * digest. 0 = never inject raw bytes (text-only recall).
    */
   keepRecalledImageRounds?: number
   /**
@@ -384,8 +383,8 @@ export async function runSharedToolLoop<
   }
   /** Last injected message, so an unchanged one is not appended again. */
   let lastInjected = ''
-  /** Rounds a recalled image's pixels may ride along (2 by default; -1 = whole turn). */
-  const keepRecalledImageRounds = params.keepRecalledImageRounds ?? 2
+  /** Rounds a recalled image's pixels may ride along (-1, the default, = they stay). */
+  const keepRecalledImageRounds = params.keepRecalledImageRounds ?? -1
   /** Strip expired image payloads before a request; `round` is where the age counts from. */
   const stripExpiredRecalledImages = (round: number) => {
     if (keepRecalledImageRounds < 0) return
@@ -412,11 +411,9 @@ export async function runSharedToolLoop<
       debug({ t: 'reprompt', round, kind: 'budget-warning' })
     }
 
-    // Expired recalled-image payloads. Raw base64 must reach the model so it can
-    // actually see the image, but keeping every recall's bytes inflates the
-    // context. The payload was pushed at the END of round N, so round N+1 is the
-    // first request that carries it; with the default it stays for two rounds
-    // and is stripped before round N+3, keeping the cache break small.
+    // Expired recalled-image payloads, only with a positive keepRecalledImageRounds:
+    // the payload was pushed at the END of round N, so round N+1 is the first
+    // request that carries it. Stripping rewrites a sent message and breaks the cache.
     if (round > 0) stripExpiredRecalledImages(round)
 
     // A round's injection (worker blackboard, steer) is appended, never rewritten: a sent

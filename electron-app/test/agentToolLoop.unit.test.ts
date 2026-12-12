@@ -131,7 +131,58 @@ describe('runSharedToolLoop turn usage', () => {
 describe('runSharedToolLoop recalled images', () => {
   type ImgMessage = { role: string; content: string; images?: string[] }
 
-  it('keeps recalled pixels for two rounds by default, then drops them to a digest', async () => {
+  it('keeps recalled pixels for the whole turn by default, so no request rewrites another', async () => {
+    const seen: string[] = []
+    let round = 0
+    await runSharedToolLoop<ImgMessage, ProviderCall>({
+      initialMessages: [],
+      maxToolRounds: 6,
+      maxRequiredToolReprompts: 0,
+      mustCallTool: false,
+      streamRound: async ({ messages }) => {
+        seen.push(JSON.stringify(messages))
+        round += 1
+        if (round === 1) {
+          return {
+            content: '',
+            thinking: '',
+            toolCalls: [{ id: 'r', name: 'image_recall', args: {} }],
+          }
+        }
+        if (round < 5) {
+          return {
+            content: '',
+            thinking: '',
+            toolCalls: [{ id: `f${round}`, name: 'read_file', args: {} }],
+          }
+        }
+        return { content: 'done', thinking: '', toolCalls: [] }
+      },
+      toSharedToolCalls: (calls) =>
+        calls.map((call) => ({ name: call.name, argsRaw: call.args, raw: call })),
+      appendAssistantWithToolCalls: ({ messages, content }) => {
+        messages.push({ role: 'assistant', content })
+      },
+      appendToolResult: ({ messages, name, result }) => {
+        messages.push({ role: 'tool', content: `${name}:${result}` })
+      },
+      appendToolRequiredReprompt: () => {},
+      executeToolCall: async () => 'ok',
+      collectRecalledImages: ({ name }) =>
+        name === 'image_recall' ? [{ base64: 'BBBB1', mime: 'image/png', digest: 'img_1' }] : [],
+      appendRuntimeRecalledImages: (messages, recalled) => {
+        messages.push({ role: 'user', content: 'pixels', images: recalled.map((x) => x.base64) })
+      },
+      onDelta: () => {},
+    })
+    expect(seen.length).toBe(5)
+    for (let i = 1; i < seen.length; i++) {
+      expect(seen[i]).toContain('BBBB1')
+      expect(seen[i]!.startsWith(seen[i - 1]!.slice(0, -1))).toBe(true)
+    }
+  })
+
+  it('with keepRecalledImageRounds 2, keeps pixels two rounds, then drops them to a digest', async () => {
     const reported: Array<{ index: number; message: ImgMessage }> = []
     let round = 0
     const seen: ImgMessage[][] = []
@@ -202,6 +253,7 @@ describe('runSharedToolLoop recalled images', () => {
       },
       onDelta: () => {},
       onRecalledImageDigest: (index, message) => reported.push({ index, message }),
+      keepRecalledImageRounds: 2,
     })
 
     const pixelMessages = (snapshot: ImgMessage[]) =>
@@ -290,6 +342,7 @@ describe('runSharedToolLoop recalled images', () => {
         return [i]
       },
       onDelta: () => {},
+      keepRecalledImageRounds: 2,
     })
 
     const hasPixels = (snapshot: PartMessage[]) =>
