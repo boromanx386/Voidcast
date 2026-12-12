@@ -67,5 +67,15 @@ describe('save_memory scope', () => {
       codingProjectPath: '',
     } as never)
     expect(out).toContain('no project folder')
+    expect(out).toContain('Do not save it with scope "user"')
+  })
+
+  test('user scope refuses kind "project" and points to scope project', async () => {
+    const out = await handleSaveMemory(
+      { scope: 'user', kind: 'project', text: 'Commit without asking.' },
+      {} as never,
+    )
+    expect(out).toContain('Error: memory not saved')
+    expect(out).toContain('"scope": "project"')
   })
 })

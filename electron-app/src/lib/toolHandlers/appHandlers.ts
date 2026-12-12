@@ -98,8 +98,8 @@ export const handleSaveMemory: ToolHandlerFn = async (args, ctx) => {
     if (!projectPath) {
       return (
         'Error: memory not saved. This chat has no project folder, so there is no AGENTS.md ' +
-        'to add the rule to. Ask the user to bind a project folder, or use scope "user" if ' +
-        'the rule really holds in every chat.'
+        'to add the rule to. Do not save it with scope "user" instead: tell the user to bind ' +
+        'the project folder to this chat and ask again.'
       )
     }
     // Same secret filter as user memory; the kind is irrelevant for a file rule.
@@ -112,9 +112,18 @@ export const handleSaveMemory: ToolHandlerFn = async (args, ctx) => {
       return e instanceof Error ? `Error: failed to save the rule: ${e.message}` : String(e)
     }
   }
+  const kind = parseToolValueAsString(args.kind).trim().toLowerCase() || 'fact'
+  // Models took kind "project" for the way to save a repo rule and sent it to global memory.
+  if (kind === 'project') {
+    return (
+      'Error: memory not saved. A rule about working in a project goes in its AGENTS.md: call ' +
+      'save_memory with "scope": "project". User memory takes kind preference / fact / ' +
+      'constraint / task.'
+    )
+  }
   // Same filter as the extract flow, so the agent cannot store secret-shaped values.
   const candidate = sanitizeCandidate({
-    kind: parseToolValueAsString(args.kind).trim() || 'fact',
+    kind,
     text,
     tags: Array.isArray(args.tags) ? args.tags : [],
     importance: args.importance,
@@ -123,7 +132,7 @@ export const handleSaveMemory: ToolHandlerFn = async (args, ctx) => {
   if (!candidate) {
     return (
       'Error: memory not saved. It needs a "text" of at least 6 characters, a kind of ' +
-      'preference / project / fact / constraint / task, and no secret-looking values.'
+      'preference / fact / constraint / task, and no secret-looking values.'
     )
   }
   try {
