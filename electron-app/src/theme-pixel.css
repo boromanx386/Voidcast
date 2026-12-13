@@ -556,9 +556,11 @@ html[data-ui-theme='pixel'] :is(.message-user, .message-assistant) ul > li {
   list-style: square;
 }
 
-/* Messages arrive in two hard frames instead of a smooth fade. */
+/* No entry animation. The base one fades from scale(0.98) with a per-message delay
+   (index × 50ms), so in a long chat bubbles render, then later drop to transparent
+   and replay; stepped timing held those dim, scaled — blurry — frames on screen. */
 html[data-ui-theme='pixel'] .animate-message-in {
-  animation-timing-function: steps(3, end) !important;
+  animation: none !important;
 }
 
 /* ═══ Sidebar ═══ */
