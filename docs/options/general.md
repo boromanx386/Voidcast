@@ -10,10 +10,10 @@
 ## Interface Theme
 
 - **Field:** `uiTheme`
-- **Type:** `UiTheme` (`'dystopian' | 'minimal' | 'matrix' | 'light' | 'blood-moon' | 'obsidian' | 'terminal'`)
+- **Type:** `UiTheme` (`'dystopian' | 'minimal' | 'matrix' | 'light' | 'blood-moon' | 'obsidian' | 'terminal' | 'pixel'`)
 - **Default:** `'obsidian'`
 
-Selects the visual chrome of the app. The `dystopian` and `matrix` themes also enable ambient effects (CRT overlay, particles, or matrix rain) behind the settings screen.
+Selects the visual chrome of the app. The `dystopian` and `matrix` themes also enable ambient effects (CRT overlay, particles, or matrix rain) behind the settings screen. `pixel` matches the website's pixel-art look: square notched frames, pixel fonts for labels and headings, no glow.
 
 ## Cloud API Keys (`CloudApiKeysSection`)
 

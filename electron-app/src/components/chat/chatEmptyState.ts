@@ -31,6 +31,11 @@ const EMPTY_STATE_VARIANTS = {
     'Channel stable. Transmit when ready.',
     'Obsidian surface awaits your mark.',
   ],
+  pixel: [
+    'Player one ready. Type to start.',
+    'New save slot. Enter a prompt.',
+    'Press any key — well, type a message.',
+  ],
 } as const
 
 const PLAN_EMPTY_STATE_VARIANTS = {
@@ -64,6 +69,11 @@ const PLAN_EMPTY_STATE_VARIANTS = {
     'Read-only pass. Review the plan card, then approve to build.',
     'State your goal. The workspace stays unchanged until approval.',
   ],
+  pixel: [
+    'Plan mode: map the level first. Nothing is built until you approve.',
+    'Read-only scouting. Review the plan card, then approve to build.',
+    'Describe the goal. Files stay untouched until you approve the plan.',
+  ],
 } as const
 
 /** Chat input placeholder — one line per UI theme. */
@@ -75,6 +85,7 @@ export const CHAT_COMPOSER_PLACEHOLDER: Record<UiTheme, string> = {
   'blood-moon': 'Feed the void...',
   obsidian: 'Enter your query...',
   terminal: '$ _',
+  pixel: 'Type a message...',
 }
 
 export { EMPTY_STATE_VARIANTS }
@@ -99,7 +110,9 @@ export function getEmptyStateMessage(
               ? PLAN_EMPTY_STATE_VARIANTS['blood-moon']
               : theme === 'obsidian'
                 ? PLAN_EMPTY_STATE_VARIANTS.obsidian
-                : PLAN_EMPTY_STATE_VARIANTS.minimal
+                : theme === 'pixel'
+                  ? PLAN_EMPTY_STATE_VARIANTS.pixel
+                  : PLAN_EMPTY_STATE_VARIANTS.minimal
     return variants[seed % variants.length]
   }
   if (agentMode === 'team') {
@@ -116,7 +129,9 @@ export function getEmptyStateMessage(
             ? EMPTY_STATE_VARIANTS['blood-moon']
             : theme === 'obsidian'
               ? EMPTY_STATE_VARIANTS.obsidian
-              : EMPTY_STATE_VARIANTS.minimal
+              : theme === 'pixel'
+                ? EMPTY_STATE_VARIANTS.pixel
+                : EMPTY_STATE_VARIANTS.minimal
   return variants[seed % variants.length]
 }
 

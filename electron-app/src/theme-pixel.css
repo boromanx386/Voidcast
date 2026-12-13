@@ -1,0 +1,710 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   Pixel — the look of the Voidcast website, brought into the app.
+   Obsidian's neutral dark with the site's palette, square pixel geometry:
+   2px frames with notched corners, flat offset shadows instead of glows,
+   pixel display/label fonts, stepped motion. Body text and code stay in
+   IBM Plex so long reads remain comfortable.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@font-face {
+  font-family: 'Pixelify Sans';
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./assets/fonts/pixelify-sans-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Silkscreen';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/silkscreen-400-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Silkscreen';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/silkscreen-700-latin.woff2') format('woff2');
+}
+/* Silkscreen's ampersand reads as "$" — borrow Plex Mono's for labels. */
+@font-face {
+  font-family: 'Label Amp';
+  font-display: swap;
+  src: url('./assets/fonts/ibm-plex-mono-700-latin.woff2') format('woff2');
+  unicode-range: U+0026;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/ibm-plex-mono-400-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/ibm-plex-mono-700-latin.woff2') format('woff2');
+}
+
+html[data-ui-theme='pixel'] {
+  /* Site palette: bg #0f0f12, surface #16161a, surface-2 #1d1d23, border #2c2c35 */
+  --color-void-black: 15 15 18;
+  --color-void-dark: 22 22 26;
+  --color-void-mid: 29 29 35;
+  --color-void-muted: 58 58 69;
+  --color-void-dim: 139 139 150;
+  --color-void-text: 196 196 204;
+  --color-void-light: 222 222 228;
+  --color-void-white: 231 231 234;
+
+  --color-neon-cyan: 91 157 245;
+  --color-neon-cyan-dim: 44 92 158;
+  --color-neon-magenta: 190 140 225;
+  --color-neon-magenta-dim: 120 84 150;
+  --color-neon-green: 90 203 144;
+  --color-neon-green-dim: 47 107 76;
+  --color-neon-yellow: 226 176 76;
+  --color-neon-red: 239 109 97;
+  --color-neon-purple: 160 145 235;
+  --color-neon-orange: 230 150 80;
+
+  --ui-accent-rgb: 91, 157, 245;
+
+  --coding-accent-fg: 91 157 245;
+  --coding-preview-label-fg: 90 203 144;
+  --coding-edit-label-fg: 226 176 76;
+  --coding-terminal-label-fg: 226 176 76;
+  --coding-md-toggle-fg: 190 140 225;
+  --coding-diff-add-fg: 90 203 144;
+  --coding-diff-del-fg: 239 109 97;
+  --coding-diff-hunk-fg: 91 157 245;
+  --coding-git-modified-fg: 226 176 76;
+  --coding-git-added-fg: 90 203 144;
+  --coding-git-deleted-fg: 239 109 97;
+  --coding-git-renamed-fg: 190 140 225;
+  --coding-git-untracked-fg: 91 157 245;
+  --coding-git-conflict-fg: 230 150 80;
+  --coding-dir-dirty-fg: 226 176 76;
+  --coding-commit-accent-fg: 226 176 76;
+  --coding-action-stage-fg: 90 203 144;
+  --coding-action-unstage-fg: 226 176 76;
+  --coding-action-discard-fg: 239 109 97;
+  --coding-terminal-stderr-fg: 239 109 97;
+  --coding-terminal-system-fg: 91 157 245;
+  --coding-find-mark-fg: 226 176 76;
+  --coding-find-active-fg: 91 157 245;
+  --coding-find-status-fg: 226 176 76;
+
+  --font-body: 'IBM Plex Sans', system-ui, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', Consolas, monospace;
+  --font-display: 'Pixelify Sans', 'IBM Plex Sans', sans-serif;
+  --font-label: 'Label Amp', 'Silkscreen', 'IBM Plex Mono', monospace;
+
+  --glitch-intensity: 0;
+  --crt-opacity: 0;
+  --digit-rain-opacity: 0;
+
+  /* One "pixel" of the UI grid. Frames are this thick, corners notch by it. */
+  --p: 2px;
+  /* Notched corner: the frame lines stop short and the corner pixel stays empty,
+     the same silhouette the site draws with four offset shadows. A clip-path
+     works here where shadows would not — most of these boxes sit inside
+     overflow:hidden scrollers that would cut an outer shadow. */
+  --px-clip: polygon(
+    var(--p) 0,
+    calc(100% - var(--p)) 0,
+    calc(100% - var(--p)) var(--p),
+    100% var(--p),
+    100% calc(100% - var(--p)),
+    calc(100% - var(--p)) calc(100% - var(--p)),
+    calc(100% - var(--p)) 100%,
+    var(--p) 100%,
+    var(--p) calc(100% - var(--p)),
+    0 calc(100% - var(--p)),
+    0 var(--p),
+    var(--p) var(--p)
+  );
+  /* Ordered-dither tile (2x2, 50%) for decorative fills. */
+  --px-dither: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%23262630'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23262630'/%3E%3C/svg%3E");
+}
+
+/* ═══ Global ═══ */
+html[data-ui-theme='pixel'] body {
+  background: #0f0f12 !important;
+  color: #e7e7ea !important;
+  text-shadow: none !important;
+  font-family: var(--font-body) !important;
+  caret-color: rgb(var(--color-neon-cyan));
+}
+
+html[data-ui-theme='pixel'] ::selection {
+  background: rgba(91, 157, 245, 0.33);
+  color: #ffffff;
+}
+
+html[data-ui-theme='pixel'] :focus-visible {
+  outline: var(--p) solid rgb(var(--color-neon-cyan));
+  outline-offset: var(--p);
+}
+
+/* Square, chunky scrollbars */
+html[data-ui-theme='pixel'] ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+html[data-ui-theme='pixel'] ::-webkit-scrollbar-track {
+  background: #0f0f12;
+}
+html[data-ui-theme='pixel'] ::-webkit-scrollbar-thumb {
+  background: #3a3a45;
+  border: 3px solid #0f0f12;
+  border-radius: 0;
+}
+html[data-ui-theme='pixel'] ::-webkit-scrollbar-thumb:hover {
+  background: #2c5c9e;
+}
+
+/* No rounded corners anywhere — pixels are square. Global on purpose: many
+   components bake radii in through @apply, so class-level overrides miss them.
+   Spinners turn into rotating squares, which suits the look. */
+html[data-ui-theme='pixel'] *,
+html[data-ui-theme='pixel'] *::before,
+html[data-ui-theme='pixel'] *::after {
+  border-radius: 0 !important;
+}
+
+/* Tiny display text (the header wordmark) reads better in the label face. */
+html[data-ui-theme='pixel'] .voidcast-header .font-display {
+  font-family: var(--font-label);
+  font-weight: 400;
+  letter-spacing: 0.14em;
+}
+
+/* Uppercase mono text is a label: render it in the pixel label face. */
+html[data-ui-theme='pixel'] .font-mono.uppercase,
+html[data-ui-theme='pixel']
+  :is(
+    .form-label,
+    .option-tab,
+    .message-role,
+    .composer-mode-trigger,
+    .composer-think-trigger,
+    .cyber-btn,
+    .cyber-badge,
+    .plan-artifact-card__badge,
+    .plan-build-progress__title,
+    .composer-plan-banner__title
+  ) {
+  font-family: var(--font-label) !important;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+}
+
+/* ═══ Decoration off: no glow, glitch, CRT or gradient text ═══ */
+html[data-ui-theme='pixel'] .glitch-text::before,
+html[data-ui-theme='pixel'] .glitch-text::after,
+html[data-ui-theme='pixel'] .crt-overlay,
+html[data-ui-theme='pixel'] .ambient-particles,
+html[data-ui-theme='pixel'] .matrix-rain {
+  animation: none !important;
+  display: none !important;
+}
+
+html[data-ui-theme='pixel'] .glitch-text {
+  animation: none !important;
+}
+
+html[data-ui-theme='pixel']
+  :is(
+    .tool-indicator,
+    .hover-glow-cyan:hover,
+    .hover-glow-magenta:hover,
+    .text-shadow-neon,
+    .text-shadow-glow,
+    .neon-text-cyan,
+    .neon-text-magenta,
+    .neon-text-green,
+    .chromatic-hover:hover,
+    .voidcast-logo span
+  ) {
+  text-shadow: none !important;
+}
+
+html[data-ui-theme='pixel'] :is(.gradient-text, .gradient-text-green) {
+  background: none;
+  -webkit-background-clip: initial;
+  -webkit-text-fill-color: initial;
+  background-clip: initial;
+  color: #e7e7ea;
+}
+
+/* Pseudo-elements cannot sit inside :is(), so these stay a plain list. */
+html[data-ui-theme='pixel'] .cyber-btn::before,
+html[data-ui-theme='pixel'] .cyber-panel::before,
+html[data-ui-theme='pixel'] .voidcast-header::after,
+html[data-ui-theme='pixel'] .voidcast-input-area::before,
+html[data-ui-theme='pixel'] :is(.corner-tl, .corner-tr, .corner-bl, .corner-br) {
+  display: none !important;
+}
+
+html[data-ui-theme='pixel'] .cyber-panel {
+  background: #16161a;
+  border-color: #2c2c35;
+  backdrop-filter: none;
+}
+
+html[data-ui-theme='pixel'] .form-slider::-webkit-slider-thumb {
+  background: rgb(var(--color-neon-cyan));
+  box-shadow: none;
+}
+
+html[data-ui-theme='pixel'] .form-slider::-webkit-slider-thumb:hover {
+  background: #74adf7;
+  box-shadow: none;
+}
+
+/* ═══ Shell ═══ */
+html[data-ui-theme='pixel'] .voidcast-app {
+  background: #0f0f12;
+}
+
+html[data-ui-theme='pixel'] :is(.voidcast-header, .voidcast-input-area, .voidcast-sidebar) {
+  background: #16161a;
+  background-image: none;
+  border-color: #212128;
+  backdrop-filter: none;
+}
+
+html[data-ui-theme='pixel'] .voidcast-header {
+  border-bottom-width: var(--p);
+}
+
+html[data-ui-theme='pixel'] .voidcast-input-area {
+  border-top-width: var(--p);
+}
+
+html[data-ui-theme='pixel'] .voidcast-sidebar {
+  border-right-width: var(--p);
+}
+
+html[data-ui-theme='pixel'] .voidcast-logo {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+html[data-ui-theme='pixel'] .voidcast-header-mark {
+  width: 6px;
+  height: 6px;
+  transform: none;
+  border: 0;
+  background: rgb(var(--color-neon-yellow));
+  box-shadow: none;
+}
+
+html[data-ui-theme='pixel'] .sidebar-header {
+  border-bottom: var(--p) dotted #2c2c35;
+}
+
+html[data-ui-theme='pixel'] .panel-splitter {
+  background: #16161a;
+}
+
+html[data-ui-theme='pixel'] .panel-splitter--vertical::before,
+html[data-ui-theme='pixel'] .panel-splitter--horizontal::before {
+  background: #2c2c35;
+}
+
+/* ═══ Pixel frames ═══
+   Everything the base theme already clips with a chamfer gets the notched
+   pixel corner instead, so no new clipping lands on popover parents. */
+html[data-ui-theme='pixel']
+  :is(
+    .cyber-btn,
+    .cyber-btn-danger,
+    .cyber-input,
+    .cyber-panel,
+    .clip-cyber,
+    .clip-cyber-sm,
+    .message-user,
+    .message-assistant,
+    .voidcast-textarea,
+    .send-btn,
+    .composer-send-btn,
+    .composer-toolbar-btn,
+    .composer-mode-trigger,
+    .composer-mode-dropdown,
+    .composer-think-dropdown,
+    .modal-content,
+    .toggle-track,
+    .toggle-thumb
+  ) {
+  clip-path: var(--px-clip);
+}
+
+html[data-ui-theme='pixel']
+  :is(
+    .cyber-btn,
+    .cyber-input,
+    .cyber-panel,
+    .message-user,
+    .message-assistant,
+    .voidcast-textarea,
+    .send-btn,
+    .composer-send-btn,
+    .composer-toolbar-btn,
+    .composer-mode-trigger,
+    .composer-mode-dropdown,
+    .composer-think-dropdown,
+    .modal-content,
+    .form-input,
+    .form-select,
+    .option-tab,
+    .plan-artifact-card,
+    .plan-build-progress,
+    .composer-plan-banner
+  ) {
+  border-width: var(--p);
+  border-radius: 0;
+}
+
+html[data-ui-theme='pixel'] :is(.form-input, .form-select) {
+  clip-path: var(--px-clip);
+}
+
+/* ═══ Buttons — flat, stepped press, no lift or glow ═══ */
+html[data-ui-theme='pixel'] .cyber-btn {
+  background: #1d1d23;
+  border-color: #2c2c35;
+  color: #e7e7ea;
+  box-shadow: none;
+  transition:
+    transform 0.12s steps(2),
+    background-color 0.15s,
+    border-color 0.15s;
+}
+
+html[data-ui-theme='pixel'] .cyber-btn:hover {
+  background: #23232b;
+  border-color: rgb(var(--color-neon-cyan));
+  color: rgb(var(--color-neon-cyan));
+  box-shadow: none;
+  transform: none;
+}
+
+html[data-ui-theme='pixel'] .cyber-btn:active {
+  transform: translateY(var(--p));
+  box-shadow: none;
+}
+
+html[data-ui-theme='pixel'] .cyber-btn-danger:hover {
+  border-color: rgb(var(--color-neon-red));
+  color: rgb(var(--color-neon-red));
+  box-shadow: none;
+}
+
+html[data-ui-theme='pixel'] :is(.send-btn, .composer-send-btn) {
+  background: rgb(var(--color-neon-cyan)) !important;
+  border-color: #2c5c9e !important;
+  color: #0a1626 !important;
+  box-shadow: inset 0 calc(-1 * var(--p)) 0 0 #2c5c9e;
+}
+
+html[data-ui-theme='pixel'] :is(.send-btn, .composer-send-btn):hover:not(:disabled) {
+  background: #74adf7 !important;
+}
+
+html[data-ui-theme='pixel'] :is(.send-btn, .composer-send-btn):active:not(:disabled) {
+  transform: translateY(var(--p));
+  box-shadow: inset 0 var(--p) 0 0 #2c5c9e;
+}
+
+html[data-ui-theme='pixel'] :is(.send-btn, .composer-send-btn):disabled {
+  background: #1d1d23 !important;
+  border-color: #2c2c35 !important;
+  color: #8b8b96 !important;
+  box-shadow: none;
+}
+
+html[data-ui-theme='pixel'] :is(.composer-toolbar-btn, .composer-mode-trigger) {
+  background: #0f0f12;
+  border-color: #2c2c35;
+}
+
+html[data-ui-theme='pixel']
+  :is(.composer-toolbar-btn, .composer-mode-trigger):hover:not(:disabled) {
+  border-color: rgb(var(--color-neon-cyan) / 0.7);
+  background: #1d1d23;
+}
+
+html[data-ui-theme='pixel'] :is(.composer-mode-dropdown, .composer-think-dropdown) {
+  background: #16161a;
+  border-color: #2c2c35;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+html[data-ui-theme='pixel'] .coding-btn {
+  border-radius: 0;
+}
+
+/* ═══ Inputs ═══ */
+html[data-ui-theme='pixel'] :is(.voidcast-textarea, .cyber-input, .form-input, .form-select) {
+  background: #0f0f12;
+  border-color: #2c2c35;
+  color: #e7e7ea;
+}
+
+html[data-ui-theme='pixel'] :is(.voidcast-textarea, .cyber-input, .form-input, .form-select):hover {
+  border-color: #3a3a45;
+}
+
+html[data-ui-theme='pixel'] :is(.voidcast-textarea, .cyber-input, .form-input, .form-select):focus {
+  border-color: rgb(var(--color-neon-cyan));
+  box-shadow: none;
+  outline: none;
+}
+
+html[data-ui-theme='pixel'] :is(textarea, input, select):focus {
+  box-shadow: none;
+}
+
+html[data-ui-theme='pixel'] .form-label {
+  color: #a6a6b0;
+  font-size: 0.7rem;
+}
+
+/* ═══ Toggle — square track, square thumb ═══ */
+html[data-ui-theme='pixel'] .toggle-track {
+  background: #0f0f12;
+  border-color: #3a3a45;
+}
+
+html[data-ui-theme='pixel'] .toggle-thumb {
+  background: #8b8b96;
+  transition: transform 0.15s steps(3);
+}
+
+/* ═══ Messages ═══ */
+html[data-ui-theme='pixel'] .message-user {
+  background: #1d1d23;
+  border-color: #2c2c35;
+  color: #e7e7ea !important;
+}
+
+html[data-ui-theme='pixel'] .message-assistant {
+  background: #16161a;
+  border-color: #212128;
+  color: #dcdce2 !important;
+}
+
+html[data-ui-theme='pixel'] .message-bubble .message-role {
+  color: #8b8b96 !important;
+  font-size: 0.68rem;
+}
+
+html[data-ui-theme='pixel'] .message-container.user .message-role {
+  color: rgb(var(--color-neon-yellow)) !important;
+}
+
+html[data-ui-theme='pixel'] .message-container.assistant .message-role {
+  color: rgb(var(--color-neon-cyan)) !important;
+}
+
+html[data-ui-theme='pixel'] .message-bubble details {
+  border-color: #2c2c35 !important;
+  border-style: dotted !important;
+  border-width: var(--p) !important;
+  border-radius: 0 !important;
+  background: rgba(0, 0, 0, 0.18) !important;
+}
+
+html[data-ui-theme='pixel'] .message-bubble details summary {
+  color: #a6a6b0 !important;
+}
+
+html[data-ui-theme='pixel'] .message-bubble .break-words :is(strong, h1, h2, h3, th) {
+  color: #f0f0f3 !important;
+}
+
+html[data-ui-theme='pixel'] .message-bubble .break-words :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+html[data-ui-theme='pixel'] .message-bubble .break-words a {
+  color: rgb(var(--color-neon-cyan)) !important;
+  text-underline-offset: 0.22em;
+}
+
+html[data-ui-theme='pixel'] :is(.message-user, .message-assistant) code {
+  background: #0f0f12;
+  color: #e7e7ea;
+  border-radius: 0;
+}
+
+html[data-ui-theme='pixel'] :is(.message-user, .message-assistant) pre {
+  background: #0f0f12;
+  border: var(--p) solid #212128;
+  border-radius: 0;
+}
+
+html[data-ui-theme='pixel'] :is(.message-user, .message-assistant) li::marker {
+  color: rgb(var(--color-neon-yellow));
+}
+
+html[data-ui-theme='pixel'] :is(.message-user, .message-assistant) ul > li {
+  list-style: square;
+}
+
+/* Messages arrive in two hard frames instead of a smooth fade. */
+html[data-ui-theme='pixel'] .animate-message-in {
+  animation-timing-function: steps(3, end) !important;
+}
+
+/* ═══ Sidebar ═══ */
+html[data-ui-theme='pixel'] .session-item {
+  border-left-width: var(--p);
+}
+
+html[data-ui-theme='pixel'] .session-item:hover {
+  background: #1d1d23;
+  border-color: #3a3a45;
+}
+
+html[data-ui-theme='pixel'] .session-item.active {
+  background: rgba(91, 157, 245, 0.1);
+  border-color: rgb(var(--color-neon-cyan));
+  color: rgb(var(--color-neon-cyan));
+}
+
+html[data-ui-theme='pixel'] .session-item::before {
+  content: '▸';
+}
+
+html[data-ui-theme='pixel'] .session-menu {
+  border-radius: 0;
+  border-width: var(--p);
+  border-color: #2c2c35;
+  background: #16161a;
+  box-shadow: none;
+}
+
+/* ═══ Options ═══ */
+html[data-ui-theme='pixel'] .option-tab {
+  border-color: transparent;
+  font-size: 0.72rem;
+}
+
+html[data-ui-theme='pixel'] .option-tab:hover {
+  border-color: #2c2c35;
+  color: #e7e7ea;
+}
+
+html[data-ui-theme='pixel'] .option-tab.active {
+  background: rgba(91, 157, 245, 0.12);
+  border-color: #2c5c9e;
+  color: rgb(var(--color-neon-cyan));
+}
+
+html[data-ui-theme='pixel'] .system-status {
+  color: rgb(var(--color-neon-cyan) / 0.8);
+}
+
+/* ═══ Badges / tags — tinted fill, darker frame ═══ */
+html[data-ui-theme='pixel'] .cyber-badge {
+  border-width: var(--p);
+  clip-path: var(--px-clip);
+}
+
+/* ═══ Context meter — segmented like the site's scroll meter ═══ */
+html[data-ui-theme='pixel'] .context-bar {
+  background: #0f0f12;
+}
+
+html[data-ui-theme='pixel'] .context-fill {
+  background: rgb(var(--color-neon-cyan));
+  animation: none;
+  mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+
+html[data-ui-theme='pixel'] .footer-context-readout .bg-neon-cyan\/75 {
+  background-color: rgb(var(--color-neon-cyan)) !important;
+  mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+
+/* ═══ Coding panel ═══ */
+html[data-ui-theme='pixel'] .coding-panel {
+  background: #16161a !important;
+}
+
+/* ═══ Modal ═══ */
+html[data-ui-theme='pixel'] .modal-content {
+  background: #16161a;
+  border-color: #2c2c35;
+}
+
+html[data-ui-theme='pixel'] .modal-overlay {
+  backdrop-filter: none;
+  background-color: rgba(15, 15, 18, 0.82);
+}
+
+/* ═══ Empty state — dithered plate behind the prompt ═══ */
+html[data-ui-theme='pixel'] .chat-empty-state h2,
+html[data-ui-theme='pixel'] .chat-empty-state h3,
+html[data-ui-theme='pixel'] .empty-state-text {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+html[data-ui-theme='pixel'] .empty-state-icon {
+  background-color: #1d1d23;
+  background-image: var(--px-dither);
+  background-size: 6px 6px;
+  image-rendering: pixelated;
+  border-radius: 0;
+}
+
+/* ═══ Plan mode — purple frame, flat ═══ */
+html[data-ui-theme='pixel'] .composer-plan-banner {
+  border-color: rgb(var(--color-neon-purple) / 0.4);
+  background: rgb(var(--color-neon-purple) / 0.07);
+}
+
+html[data-ui-theme='pixel'] :is(.plan-artifact-card, .plan-build-progress) {
+  border-color: rgb(var(--color-neon-purple) / 0.4);
+  background: #16161a;
+  clip-path: var(--px-clip);
+}
+
+html[data-ui-theme='pixel']
+  :is(.composer-plan-banner__title, .plan-artifact-card__badge, .plan-build-progress__title) {
+  color: rgb(var(--color-neon-purple));
+}
+
+html[data-ui-theme='pixel'] .plan-artifact-card__approve {
+  border-color: rgb(var(--color-neon-purple) / 0.5);
+  background: rgb(var(--color-neon-purple) / 0.12);
+  color: rgb(var(--color-neon-purple));
+  border-radius: 0;
+}
+
+html[data-ui-theme='pixel'] .chat-empty-state--plan {
+  border-color: rgb(var(--color-neon-purple) / 0.25) !important;
+}
+
+/* ═══ Common utility tints used across panels ═══ */
+html[data-ui-theme='pixel'] .bg-void-mid\/70 {
+  background-color: rgba(29, 29, 35, 0.7) !important;
+}
+html[data-ui-theme='pixel'] .bg-void-dark\/80 {
+  background-color: rgba(22, 22, 26, 0.8) !important;
+}
+html[data-ui-theme='pixel'] .border-void-muted\/50 {
+  border-color: #2c2c35 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-ui-theme='pixel'] :is(.cyber-btn, .send-btn, .composer-send-btn):active {
+    transform: none;
+  }
+}

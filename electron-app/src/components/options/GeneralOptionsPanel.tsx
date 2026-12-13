@@ -340,7 +340,9 @@ export function GeneralOptionsPanel({
                           ? 'obsidian'
                           : e.target.value === 'terminal'
                             ? 'terminal'
-                            : 'dystopian',
+                            : e.target.value === 'pixel'
+                              ? 'pixel'
+                              : 'dystopian',
             }))
           }
         >
@@ -351,10 +353,12 @@ export function GeneralOptionsPanel({
           <option value="blood-moon">Blood Moon (crimson void)</option>
           <option value="obsidian">Obsidian (neutral dark)</option>
           <option value="terminal">Terminal (amber phosphor)</option>
+          <option value="pixel">Pixel (pixel-art, like the website)</option>
         </select>
         <p className="text-xs text-void-dim mt-1">
           Dystopian uses CRT/particles. Matrix uses green phosphor + digital rain. Obsidian stays
-          neutral. Terminal strips all decoration for a pure amber-CLI feel.
+          neutral. Terminal strips all decoration for a pure amber-CLI feel. Pixel matches the
+          website's pixel-art look.
         </p>
       </div>
 

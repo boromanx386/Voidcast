@@ -1221,9 +1221,9 @@ export function standardThinkLevel<T extends LlmThinkLevel | undefined>(
   return (level === 'max' ? 'high' : level) as Exclude<T, 'max'> | 'high'
 }
 
-/** UI shell: dystopian (neon/CRT), minimal (zinc/indigo), matrix (green/code rain), light (warm paper), blood-moon (crimson void), obsidian (neutral dark), terminal (amber CLI) */
+/** UI shell: dystopian (neon/CRT), minimal (zinc/indigo), matrix (green/code rain), light (warm paper), blood-moon (crimson void), obsidian (neutral dark), terminal (amber CLI), pixel (the website's pixel-art look) */
 export type UiTheme =
-  'dystopian' | 'minimal' | 'matrix' | 'light' | 'blood-moon' | 'obsidian' | 'terminal'
+  'dystopian' | 'minimal' | 'matrix' | 'light' | 'blood-moon' | 'obsidian' | 'terminal' | 'pixel'
 
 export type RunwareModelProfile = {
   width: number
@@ -2559,7 +2559,8 @@ function normalizeUiTheme(s: AppSettings): AppSettings {
     t === 'light' ||
     t === 'blood-moon' ||
     t === 'obsidian' ||
-    t === 'terminal'
+    t === 'terminal' ||
+    t === 'pixel'
       ? t
       : 'minimal'
   return { ...s, uiTheme }

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Pixel theme**: a new choice in Options → General → INTERFACE_THEME that matches the website's pixel-art look. It uses the site's palette (dark `#0f0f12`, blue `#5b9df5`, amber `#e2b04c`), square 2px frames with notched corners instead of rounded or chamfered ones, flat surfaces without glow or gradients, Pixelify Sans and Silkscreen for headings and labels, and stepped button and message motion. Message text stays in IBM Plex Sans and code in IBM Plex Mono. The fonts ship with the app (no network fetch). Your current theme does not change.
+
 ## [2.16.0] — 2026-12-13
 
 ### Added

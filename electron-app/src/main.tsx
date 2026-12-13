@@ -9,6 +9,7 @@ import './theme-light.css'
 import './theme-blood-moon.css'
 import './theme-obsidian.css'
 import './theme-terminal.css'
+import './theme-pixel.css'
 // If you want use Node.js, the`nodeIntegration` needs to be enabled in the Main process.
 // import './demos/node'
 
