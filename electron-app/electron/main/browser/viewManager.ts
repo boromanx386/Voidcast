@@ -368,6 +368,33 @@ function normalizeUrl(raw: string): string {
   return withScheme
 }
 
+/** True while this page is painted in the WEB panel — the only page the user can click into. */
+function isPainted(page: BrowserPage): boolean {
+  return (
+    !shuttingDown &&
+    page.id === bucket(page.key).activeId &&
+    page.key === panelKey &&
+    visibleFlag &&
+    panelSizeKnown()
+  )
+}
+
+/**
+ * A page the user cannot see must not keep keyboard focus. When the agent of a background
+ * chat types into its page (DOM.focus before Input.insertText), or a page focuses itself
+ * while loading, that native view takes the window's focus and the chat composer loses its
+ * caret mid-typing. Hand focus back to the app UI; Chromium restores the element that had it.
+ */
+function reclaimFocusFrom(page: BrowserPage): void {
+  const win = ownerWindow
+  if (!win || win.isDestroyed() || isPainted(page)) return
+  if (page.view.webContents.isDestroyed() || !page.view.webContents.isFocused()) return
+  // Focusing contents of a window that is not in front can raise it on Windows. The
+  // window's 'focus' hook runs this again once the user comes back.
+  if (!win.isFocused()) return
+  win.webContents.focus()
+}
+
 /**
  * Paint the active page on screen, park every other page off-screen. Pages are never
  * collapsed to 0x0 — a zero-size view lays the page out at 0px width and every
@@ -381,10 +408,12 @@ function applyVisibility(): void {
     // while parked, one pixel inside the window (see liveParkedRect): a hidden or wholly
     // off-window renderer stops requestAnimationFrame, so a canvas game in a background chat
     // would freeze the moment the agent keeps driving it.
-    const paint = active && page.key === panelKey && visibleFlag && panelSizeKnown()
+    const paint = isPainted(page)
     try {
       page.view.setBounds(paint ? panelRect : active ? liveParkedRect(liveSlot++) : parkedRect())
       if (typeof page.view.setVisible === 'function') page.view.setVisible(active)
+      // A page the user was typing into keeps focus after the panel hides or switches away.
+      if (!paint) reclaimFocusFrom(page)
     } catch {
       /* view may already be destroyed during teardown */
     }
@@ -896,6 +925,12 @@ async function ensureBrowser(
     target.on('resize', () => applyVisibility())
     // Restoring from minimized emits no 'resize' on Windows.
     target.on('restore', () => applyVisibility())
+    // Windows hands focus back to the last focused child view, which can be a parked page.
+    target.on('focus', () => {
+      setImmediate(() => {
+        for (const page of pages) reclaimFocusFrom(page)
+      })
+    })
   }
   // Every entry point states the project it is calling for: that is this call's bucket, and
   // nothing below can reach into another project's pages.
@@ -1117,6 +1152,8 @@ async function newPageInWindow(
     removeDeadPage(page.id, details?.reason ?? 'unknown reason')
   }
   view.webContents.on('render-process-gone', (_event, details) => onRendererGone(details))
+  // Deferred: let the focus change settle before asking who holds it.
+  view.webContents.on('focus', () => setImmediate(() => reclaimFocusFrom(page)))
   view.webContents.once('destroyed', () => onRendererGone({ reason: 'destroyed' }))
 
   if (url && url !== HOME_URL) {

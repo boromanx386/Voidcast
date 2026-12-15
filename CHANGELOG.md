@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - **Pixel theme**: a new choice in Options → General → INTERFACE_THEME with the website's pixel-art look.
 
+### Fixed
+
+- **Composer keeps its cursor while another chat uses the browser**: a browser page not shown in your WEB panel could take keyboard focus while you were typing. It now hands it back.
+
 ## [2.16.0] — 2026-12-13
 
 ### Added
