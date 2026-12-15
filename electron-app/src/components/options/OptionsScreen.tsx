@@ -1,4 +1,5 @@
-import { AmbientParticles, CrtOverlay, GlitchText, MatrixRain } from '@/components/chat/ChatChrome'
+import { AmbientParticles, CrtOverlay, GlitchText } from '@/components/chat/ChatChrome'
+import { MatrixRain } from '@/components/chat/MatrixRain'
 import { GeneralOptionsPanel } from '@/components/options/GeneralOptionsPanel'
 import { LlmOptionsPanel } from '@/components/options/LlmOptionsPanel'
 import { MediaOptionsPanel } from '@/components/options/MediaOptionsPanel'

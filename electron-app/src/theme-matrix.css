@@ -1,221 +1,94 @@
-/* Classic Matrix shell — deep black + phosphor green for html[data-ui-theme="matrix"] */
+/* Matrix — code rain over near-black green. Three levels carry the hierarchy: pale mint
+   for reading, muted green for labels, and phosphor only for what is live or clickable. */
 
 html[data-ui-theme='matrix'] {
   --font-body: var(--font-mono);
-  --color-void-black: 0 0 0;
-  --color-void-dark: 1 3 1;
-  --color-void-mid: 2 6 2;
-  --color-void-muted: 0 42 12;
-  /* 0 80 26 was ~2.2:1 on black — dim labels (ignored tree rows, CLEAR) were
-     effectively invisible under the phosphor glow. */
-  --color-void-dim: 0 165 55;
-  --color-void-text: 0 200 70;
-  --color-void-light: 120 255 150;
-  --color-void-white: 180 255 190;
+  --color-void-black: 2 6 4;
+  --color-void-dark: 5 12 8;
+  --color-void-mid: 10 22 15;
+  --color-void-muted: 28 62 42;
+  --color-void-dim: 108 154 124;
+  --color-void-text: 158 194 169;
+  --color-void-light: 200 224 207;
+  --color-void-white: 228 248 233;
 
-  --color-neon-cyan: 0 255 65;
-  --color-neon-cyan-dim: 0 180 45;
-  --color-neon-magenta: 0 220 70;
-  --color-neon-magenta-dim: 0 150 40;
-  --color-neon-green: 0 255 65;
-  --color-neon-green-dim: 0 180 45;
-  --color-neon-yellow: 160 255 80;
-  --color-neon-red: 255 60 60;
-  --color-neon-purple: 40 220 100;
-  --color-neon-orange: 180 220 40;
+  --color-neon-cyan: 54 244 112;
+  --color-neon-cyan-dim: 26 150 66;
+  --color-neon-magenta: 120 214 160;
+  --color-neon-magenta-dim: 60 130 90;
+  --color-neon-green: 54 244 112;
+  --color-neon-green-dim: 26 150 66;
+  --color-neon-yellow: 206 232 110;
+  --color-neon-red: 255 106 92;
+  --color-neon-purple: 128 224 178;
+  --color-neon-orange: 232 190 92;
 
   --coding-accent-fg: 0 255 65;
-  --coding-preview-label-fg: 120 255 150;
-  --coding-edit-label-fg: 160 255 80;
-  --coding-terminal-label-fg: 160 255 80;
-  --coding-md-toggle-fg: 0 220 70;
-  --coding-diff-add-fg: 0 255 65;
-  --coding-diff-del-fg: 255 60 60;
+  --coding-preview-label-fg: 128 224 178;
+  --coding-edit-label-fg: 206 232 110;
+  --coding-terminal-label-fg: 206 232 110;
+  --coding-md-toggle-fg: 120 214 160;
+  --coding-diff-add-fg: 54 244 112;
+  --coding-diff-del-fg: 255 106 92;
   /* Hunk headers were the exact add-green, so a @@ row read as an insertion.
      Aqua keeps it a divider in a one-hue theme. */
-  --coding-diff-hunk-fg: 0 255 190;
-  --coding-git-modified-fg: 160 255 80;
-  --coding-git-added-fg: 0 255 65;
-  --coding-git-deleted-fg: 255 60 60;
-  --coding-git-renamed-fg: 0 220 70;
-  --coding-git-untracked-fg: 0 255 65;
-  --coding-git-conflict-fg: 180 220 40;
-  --coding-dir-dirty-fg: 160 255 80;
-  --coding-commit-accent-fg: 160 255 80;
-  --coding-action-stage-fg: 0 255 65;
-  --coding-action-unstage-fg: 160 255 80;
-  --coding-action-discard-fg: 255 60 60;
-  --coding-terminal-stderr-fg: 255 60 60;
-  --coding-terminal-system-fg: 0 255 65;
-  --coding-find-mark-fg: 160 255 80;
-  --coding-find-active-fg: 0 255 65;
-  --coding-find-status-fg: 160 255 80;
+  --coding-diff-hunk-fg: 96 214 214;
+  --coding-git-modified-fg: 206 232 110;
+  --coding-git-added-fg: 54 244 112;
+  --coding-git-deleted-fg: 255 106 92;
+  --coding-git-renamed-fg: 120 214 160;
+  --coding-git-untracked-fg: 96 214 214;
+  --coding-git-conflict-fg: 232 190 92;
+  --coding-dir-dirty-fg: 206 232 110;
+  --coding-commit-accent-fg: 206 232 110;
+  --coding-action-stage-fg: 54 244 112;
+  --coding-action-unstage-fg: 206 232 110;
+  --coding-action-discard-fg: 255 106 92;
+  --coding-terminal-stderr-fg: 255 106 92;
+  --coding-terminal-system-fg: 54 244 112;
+  --coding-find-mark-fg: 206 232 110;
+  --coding-find-active-fg: 54 244 112;
+  --coding-find-status-fg: 206 232 110;
 
   --color-glitch-red: 255 60 60;
   --color-glitch-blue: 0 200 80;
   --color-glitch-green: 0 255 65;
 
-  --ui-accent-rgb: 0, 255, 65;
+  --ui-accent-rgb: 54, 244, 112;
+
+  --mx-line: #173323;
+  --mx-glow: 0 0 14px rgb(54 244 112 / 0.28);
 }
 
 html[data-ui-theme='matrix'] body {
-  background: #000 !important;
-  color: #9fdbac !important;
+  background: #020604 !important;
+  color: #c8e0cf !important;
   text-shadow: none !important;
   font-family: var(--font-body) !important;
+  caret-color: rgb(var(--color-neon-cyan));
 }
 
 html[data-ui-theme='matrix'] ::selection {
-  background: rgba(0, 255, 65, 0.35);
-  color: #000;
+  background: rgb(54 244 112 / 0.85);
+  color: #021006;
 }
 
 html[data-ui-theme='matrix'] ::-webkit-scrollbar-track {
-  background: #000;
+  background: transparent;
 }
 
 html[data-ui-theme='matrix'] ::-webkit-scrollbar-thumb {
-  background: #004414;
-  box-shadow: 0 0 6px rgba(0, 255, 65, 0.35);
-}
-
-html[data-ui-theme='matrix'] ::-webkit-scrollbar-thumb:hover {
-  background: #007a28;
-}
-
-html[data-ui-theme='matrix'] textarea:focus,
-html[data-ui-theme='matrix'] input:focus,
-html[data-ui-theme='matrix'] select:focus {
-  box-shadow:
-    0 0 0 1px rgba(0, 255, 65, 0.55),
-    0 0 12px rgba(0, 255, 65, 0.25);
-}
-
-html[data-ui-theme='matrix'] .voidcast-app {
-  background: #000;
-}
-
-html[data-ui-theme='matrix'] .voidcast-header,
-html[data-ui-theme='matrix'] .voidcast-input-area,
-html[data-ui-theme='matrix'] .voidcast-sidebar {
-  background: rgba(0, 4, 0, 0.82);
-  border-color: rgba(0, 255, 65, 0.16);
-  backdrop-filter: blur(6px);
-}
-
-html[data-ui-theme='matrix'] .voidcast-header::after,
-html[data-ui-theme='matrix'] .voidcast-input-area::before {
-  background: linear-gradient(90deg, transparent, rgba(0, 255, 65, 0.32), transparent);
-  opacity: 0.35;
-}
-
-html[data-ui-theme='matrix'] .glitch-text::before,
-html[data-ui-theme='matrix'] .glitch-text::after {
-  display: none;
-}
-
-html[data-ui-theme='matrix'] .crt-overlay,
-html[data-ui-theme='matrix'] .ambient-particles {
-  display: none !important;
-}
-
-html[data-ui-theme='matrix'] .cyber-btn,
-html[data-ui-theme='matrix'] .cyber-input,
-html[data-ui-theme='matrix'] .cyber-panel,
-html[data-ui-theme='matrix'] .send-btn,
-html[data-ui-theme='matrix'] .voidcast-textarea,
-html[data-ui-theme='matrix'] .form-select {
-  clip-path: none;
+  background: #1b3d2a;
   border-radius: 0;
 }
 
-html[data-ui-theme='matrix'] .cyber-btn {
-  background: rgba(0, 18, 0, 0.92);
-  border-color: rgba(0, 255, 65, 0.45);
-  color: #78ff96;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  text-shadow: 0 0 8px rgba(0, 255, 65, 0.35);
+html[data-ui-theme='matrix'] ::-webkit-scrollbar-thumb:hover {
+  background: #2b6644;
 }
 
-html[data-ui-theme='matrix'] .cyber-btn:hover {
-  border-color: rgba(0, 255, 65, 0.9);
-  color: #c8ffd0;
-  box-shadow: 0 0 12px rgba(0, 255, 65, 0.35);
-  transform: none;
-  background: rgba(0, 32, 0, 0.95);
-}
-
-html[data-ui-theme='matrix'] .cyber-btn::before,
-html[data-ui-theme='matrix'] .cyber-panel::before,
-html[data-ui-theme='matrix'] .corner-tl,
-html[data-ui-theme='matrix'] .corner-tr,
-html[data-ui-theme='matrix'] .corner-bl,
-html[data-ui-theme='matrix'] .corner-br {
-  display: none !important;
-}
-
-html[data-ui-theme='matrix'] .voidcast-textarea,
-html[data-ui-theme='matrix'] .cyber-input,
-html[data-ui-theme='matrix'] .form-select {
-  background: rgba(0, 10, 0, 0.88);
-  border-color: rgba(0, 160, 40, 0.55);
-  color: #9affb0;
-}
-
-html[data-ui-theme='matrix'] .voidcast-textarea:focus,
-html[data-ui-theme='matrix'] .cyber-input:focus {
-  border-color: rgba(0, 255, 65, 0.85);
-  box-shadow:
-    0 0 0 1px rgba(0, 255, 65, 0.4),
-    0 0 14px rgba(0, 255, 65, 0.2);
-}
-
-html[data-ui-theme='matrix'] .message-user {
-  background: rgba(0, 20, 7, 0.28);
-  border-color: rgba(0, 255, 65, 0.28);
-  box-shadow: none;
-}
-
-html[data-ui-theme='matrix'] .message-assistant {
-  background: rgba(0, 6, 2, 0.85);
-  border-color: rgba(0, 100, 30, 0.32);
-}
-
-html[data-ui-theme='matrix'] .option-tab.active {
-  color: #00ff41;
-  border-color: rgba(0, 255, 65, 0.55);
-  background: rgba(0, 255, 65, 0.1);
-  text-shadow: 0 0 8px rgba(0, 255, 65, 0.4);
-}
-
-html[data-ui-theme='matrix'] .system-status {
-  border-top-color: rgba(0, 140, 40, 0.55);
-}
-
-html[data-ui-theme='matrix'] .neon-text-cyan,
-html[data-ui-theme='matrix'] .neon-text-green,
-html[data-ui-theme='matrix'] .text-shadow-neon,
-html[data-ui-theme='matrix'] .text-shadow-glow {
-  text-shadow:
-    0 0 8px rgba(0, 255, 65, 0.55),
-    0 0 18px rgba(0, 255, 65, 0.25) !important;
-}
-
-html[data-ui-theme='matrix'] .hover-glow-cyan:hover,
-html[data-ui-theme='matrix'] .hover-glow-magenta:hover {
-  box-shadow: 0 0 14px rgba(0, 255, 65, 0.35) !important;
-}
-
-html[data-ui-theme='matrix'] .gradient-text,
-html[data-ui-theme='matrix'] .gradient-text-green {
-  background-image: none !important;
-  -webkit-text-fill-color: currentColor;
-  color: #00ff41;
-  text-shadow: 0 0 10px rgba(0, 255, 65, 0.45);
-}
-
-/* Digital rain backdrop */
+/* ═══ Rain ═══
+   No backdrop blur anywhere above it: re-blurring a moving canvas each frame costs GPU
+   time. Surfaces are tinted instead, the more text they carry the more opaque. */
 .matrix-rain {
   position: absolute;
   inset: 0;
@@ -223,23 +96,239 @@ html[data-ui-theme='matrix'] .gradient-text-green {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  opacity: 0.18;
+  opacity: 0.5;
 }
 
-html[data-ui-theme='matrix'] .voidcast-header,
-html[data-ui-theme='matrix'] .voidcast-main,
-html[data-ui-theme='matrix'] .system-status,
-html[data-ui-theme='matrix'] .voidcast-chat,
-html[data-ui-theme='matrix'] .voidcast-sidebar,
-html[data-ui-theme='matrix'] .options-panel,
-html[data-ui-theme='matrix'] .option-tab {
+html[data-ui-theme='matrix'] .voidcast-app {
+  background: radial-gradient(ellipse at 50% 0%, #06150c 0%, #020604 65%);
+}
+
+html[data-ui-theme='matrix']
+  :is(.voidcast-header, .voidcast-main, .system-status, .options-panel, .option-tab) {
   position: relative;
   z-index: 1;
 }
 
-/* Matrix: agent-bubble bold in a softer, gentler green (not the bright phosphor) */
+html[data-ui-theme='matrix'] :is(.voidcast-header, .voidcast-input-area, .voidcast-sidebar) {
+  background: rgb(3 9 6 / 0.88);
+  border-color: var(--mx-line);
+  backdrop-filter: none;
+}
+
+html[data-ui-theme='matrix'] .voidcast-header::after,
+html[data-ui-theme='matrix'] .voidcast-input-area::before {
+  left: 0;
+  right: 0;
+  background: linear-gradient(90deg, transparent, rgb(54 244 112 / 0.55), transparent);
+  opacity: 0.6;
+}
+
+html[data-ui-theme='matrix'] .system-status {
+  background: rgb(2 6 4 / 0.94);
+  border-top-color: var(--mx-line);
+  backdrop-filter: none;
+}
+
+html[data-ui-theme='matrix'] .coding-panel {
+  background: #040a07 !important;
+}
+
+html[data-ui-theme='matrix'] .glitch-text::before,
+html[data-ui-theme='matrix'] .glitch-text::after,
+html[data-ui-theme='matrix'] .crt-overlay,
+html[data-ui-theme='matrix'] .ambient-particles,
+html[data-ui-theme='matrix'] .cyber-btn::before,
+html[data-ui-theme='matrix'] .cyber-panel::before,
+html[data-ui-theme='matrix'] :is(.corner-tl, .corner-tr, .corner-bl, .corner-br) {
+  display: none !important;
+}
+
+/* ═══ Geometry: square, no chamfers ═══ */
+html[data-ui-theme='matrix']
+  :is(
+    .cyber-btn,
+    .cyber-input,
+    .cyber-panel,
+    .send-btn,
+    .composer-send-btn,
+    .composer-toolbar-btn,
+    .composer-mode-trigger,
+    .composer-mode-dropdown,
+    .composer-think-dropdown,
+    .voidcast-textarea,
+    .form-select,
+    .modal-content,
+    .message-user,
+    .message-assistant
+  ) {
+  clip-path: none;
+  border-radius: 0;
+}
+
+html[data-ui-theme='matrix']
+  :is(
+    .rounded,
+    .rounded-sm,
+    .rounded-md,
+    .rounded-lg,
+    button.rounded-full,
+    .coding-btn,
+    .composer-think-trigger,
+    .message-bubble details
+  ) {
+  border-radius: 0;
+}
+
+/* ═══ Controls ═══ */
+html[data-ui-theme='matrix'] .cyber-btn {
+  background: #07130c;
+  border-color: #245239;
+  color: #a9ecbf;
+  letter-spacing: 0.08em;
+}
+
+html[data-ui-theme='matrix'] .cyber-btn:hover {
+  background: rgb(54 244 112 / 0.1);
+  border-color: rgb(var(--color-neon-cyan));
+  color: #e4f8e9;
+  box-shadow: var(--mx-glow);
+  transform: none;
+}
+
+html[data-ui-theme='matrix'] .cyber-btn-danger:hover {
+  background: rgb(255 106 92 / 0.1);
+  border-color: rgb(var(--color-neon-red));
+  box-shadow: none;
+}
+
+html[data-ui-theme='matrix'] :is(.voidcast-textarea, .cyber-input, .form-input, .form-select) {
+  background-color: #030a06;
+  border-color: #1f4730;
+  color: #dcf3e2;
+}
+
+html[data-ui-theme='matrix'] :is(textarea, input, select):focus,
+html[data-ui-theme='matrix']
+  :is(.voidcast-textarea, .cyber-input, .form-input, .form-select):focus {
+  border-color: rgb(54 244 112 / 0.8);
+  box-shadow: var(--mx-glow);
+  outline: none;
+}
+
+html[data-ui-theme='matrix'] :is(.send-btn, .composer-send-btn):not(:disabled) {
+  background: rgb(var(--color-neon-cyan));
+  border-color: rgb(var(--color-neon-cyan));
+  color: #021006;
+}
+
+html[data-ui-theme='matrix'] :is(.send-btn, .composer-send-btn):hover:not(:disabled) {
+  background: #8dffb1;
+  box-shadow: var(--mx-glow);
+}
+
+html[data-ui-theme='matrix'] .option-tab.active {
+  background: rgb(54 244 112 / 0.1);
+  border-color: transparent transparent rgb(var(--color-neon-cyan));
+  color: rgb(var(--color-neon-cyan));
+}
+
+html[data-ui-theme='matrix'] .cyber-panel {
+  background: rgb(4 11 7 / 0.94);
+  border-color: var(--mx-line);
+  backdrop-filter: none;
+}
+
+html[data-ui-theme='matrix'] .session-item {
+  border-radius: 0;
+}
+
+html[data-ui-theme='matrix'] .session-item.active {
+  background: linear-gradient(90deg, rgb(54 244 112 / 0.16), transparent);
+  color: #e4f8e9;
+}
+
+/* ═══ Messages ═══ */
+html[data-ui-theme='matrix'] .message-assistant {
+  background: rgb(3 9 6 / 0.93);
+  border: 1px solid var(--mx-line);
+  border-left: 2px solid rgb(var(--color-neon-cyan));
+}
+
+html[data-ui-theme='matrix'] .message-user {
+  background: rgb(11 32 20 / 0.94);
+  border: 1px solid #23543a;
+}
+
+html[data-ui-theme='matrix'] .message-bubble .message-meta {
+  margin: 0 0 0.4rem;
+  padding: 0;
+}
+
+html[data-ui-theme='matrix'] .message-container.user .message-role {
+  color: #8fbf9f;
+}
+
+html[data-ui-theme='matrix'] .message-bubble .break-words :is(h1, h2, h3) {
+  color: rgb(var(--color-neon-cyan));
+}
+
+html[data-ui-theme='matrix'] .message-bubble .break-words :is(h1, h2)::before {
+  content: '# ';
+  color: #2f7d4f;
+}
+
 html[data-ui-theme='matrix'] .message-assistant strong {
-  color: rgb(0 190 90);
+  color: #f0fff3;
+}
+
+html[data-ui-theme='matrix'] .message-bubble .break-words blockquote {
+  border-color: #2f7d4f;
+  background: rgb(54 244 112 / 0.05);
+}
+
+html[data-ui-theme='matrix'] .message-bubble .break-words pre {
+  background: #010302;
+  border-color: var(--mx-line);
+}
+
+/* SPEAK, BRIEF, EDIT, COPY… read as terminal commands: [ SPEAK ] */
+html[data-ui-theme='matrix'] .message-bubble button.font-mono.border {
+  gap: 0.4rem;
+  border-color: transparent;
+  background: transparent;
+  color: #8fbf9f;
+}
+
+html[data-ui-theme='matrix'] .message-bubble button.font-mono.border::before {
+  content: '[';
+  color: #2f7d4f;
+}
+
+html[data-ui-theme='matrix'] .message-bubble button.font-mono.border::after {
+  content: ']';
+  color: #2f7d4f;
+}
+
+html[data-ui-theme='matrix'] .message-bubble button.font-mono.border:hover:not(:disabled) {
+  background: rgb(54 244 112 / 0.12);
+  color: rgb(var(--color-neon-cyan));
+}
+
+/* ═══ Glow is reserved for a few live accents ═══ */
+html[data-ui-theme='matrix']
+  :is(.neon-text-cyan, .neon-text-green, .text-shadow-neon, .text-shadow-glow) {
+  text-shadow: 0 0 10px rgb(54 244 112 / 0.45) !important;
+}
+
+html[data-ui-theme='matrix'] :is(.hover-glow-cyan, .hover-glow-magenta):hover {
+  box-shadow: var(--mx-glow) !important;
+}
+
+html[data-ui-theme='matrix'] :is(.gradient-text, .gradient-text-green) {
+  background-image: none !important;
+  -webkit-text-fill-color: currentColor;
+  color: rgb(var(--color-neon-cyan));
+  text-shadow: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

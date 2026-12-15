@@ -8,6 +8,10 @@ All notable changes to this project will be documented in this file.
 
 - **Pixel theme**: a new choice in Options → General → INTERFACE_THEME with the website's pixel-art look.
 
+### Changed
+
+- **Matrix theme reworked**: easier to read, with a new code rain that speeds up while the agent works.
+
 ### Fixed
 
 - **Composer keeps its cursor while another chat uses the browser**: a browser page not shown in your WEB panel could take keyboard focus while you were typing. It now hands it back.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CodingPanel } from '@/components/CodingPanel'
-import { AmbientParticles, CrtOverlay, MatrixRain } from '@/components/chat/ChatChrome'
+import { AmbientParticles, CrtOverlay } from '@/components/chat/ChatChrome'
+import { MatrixRain } from '@/components/chat/MatrixRain'
 import { ChatComposer } from '@/components/chat/ChatComposer'
 import { ChatDragOverlay } from '@/components/chat/ChatDragOverlay'
 import { ChatErrorBanner } from '@/components/chat/ChatErrorBanner'
@@ -135,7 +136,7 @@ export function ChatScreen({ app }: Props) {
           <AmbientParticles />
         </>
       )}
-      {uiMatrix && <MatrixRain />}
+      {uiMatrix && <MatrixRain active={app.busy} />}
       <ChatDragOverlay isDragOver={app.isDragOver} />
       <ChatHeader app={app} />
 
