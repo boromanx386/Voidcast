@@ -215,9 +215,26 @@ html[data-ui-theme='terminal'] .message-assistant ol {
   margin: 2px 0;
 }
 
-html[data-ui-theme='terminal'] .message-user li,
-html[data-ui-theme='terminal'] .message-assistant li {
-  list-style: square;
+/* Only the first paragraph follows the prompt sign; later ones start their own line. */
+html[data-ui-theme='terminal'] :is(.message-user, .message-assistant) p.min-w-0:not(:first-child) {
+  display: block;
+}
+
+/* The inline .min-w-0 rule above also hits list items and would run them together. */
+html[data-ui-theme='terminal'] :is(.message-user, .message-assistant) ul > li.min-w-0 {
+  display: flex;
+}
+
+html[data-ui-theme='terminal'] :is(.message-user, .message-assistant) ol {
+  padding-left: 2.4em;
+}
+
+html[data-ui-theme='terminal'] :is(.message-user, .message-assistant) ol > li.min-w-0 {
+  display: list-item;
+}
+
+html[data-ui-theme='terminal'] :is(.message-user, .message-assistant) li > span.min-w-0 {
+  display: block;
 }
 
 /* ═══ Thinking details block ═══ */

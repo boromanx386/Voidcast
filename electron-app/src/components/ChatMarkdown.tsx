@@ -53,8 +53,15 @@ const components: Components = {
   em: ({ children }) => <em className="italic text-void-light">{children}</em>,
   hr: () => <hr className="my-4 border-void-muted/50" />,
   ul: ({ children }) => <ul className="mb-3 list-none space-y-1.5 last:mb-0 pl-0">{children}</ul>,
-  ol: ({ children }) => (
-    <ol className="mb-3 list-decimal space-y-1.5 pl-5 last:mb-0">{children}</ol>
+  // `li` draws its own ▸ in a flex row, which drops the native marker. Direct children of
+  // an ordered list go back to list-item so the browser numbers them, nested lists included.
+  ol: ({ children, start }) => (
+    <ol
+      start={start}
+      className="mb-3 list-decimal space-y-1.5 pl-7 last:mb-0 marker:tabular-nums marker:text-neon-cyan [&>li]:list-item [&>li>span:first-child]:hidden [&>li>span:last-child]:block"
+    >
+      {children}
+    </ol>
   ),
   li: ({ children }) => (
     <li className="leading-relaxed flex items-start gap-2 min-w-0">

@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - **Composer keeps its cursor while another chat uses the browser**: a browser page not shown in your WEB panel could take keyboard focus while you were typing. It now hands it back.
+- **Numbered lists show their numbers**: replies used to draw them as bullets. The Terminal theme also no longer runs list items together on one line.
 
 ## [2.16.0] — 2026-12-13
 
