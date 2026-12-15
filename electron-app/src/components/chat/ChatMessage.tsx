@@ -321,7 +321,10 @@ export function ChatMessage({ message: m, index, render, app }: Props) {
                                   hover:bg-neon-green/10 hover:border-neon-green/50
                                   transition-all"
                               >
-                                ⬇ DOWNLOAD
+                                <span className="message-action-icon" data-icon="download">
+                                  ⬇
+                                </span>{' '}
+                                DOWNLOAD
                               </button>
                             ) : !item.localPath ? (
                               <span className="text-xs font-mono text-void-dim">
@@ -616,7 +619,10 @@ export function ChatMessage({ message: m, index, render, app }: Props) {
                 hover:border-neon-cyan/50 hover:text-neon-cyan
                 transition-all"
             >
-              ✎ EDIT
+              <span className="message-action-icon" data-icon="edit">
+                ✎
+              </span>{' '}
+              EDIT
             </button>
           </div>
         )}
@@ -648,7 +654,10 @@ export function ChatMessage({ message: m, index, render, app }: Props) {
                 disabled:opacity-40 disabled:cursor-not-allowed
                 transition-all"
                 >
-                  <span className={playingId === m.id && !playingBrief ? 'animate-pulse' : ''}>
+                  <span
+                    className={`message-action-icon ${playingId === m.id && !playingBrief ? 'animate-pulse' : ''}`}
+                    data-icon={playingId === m.id && !playingBrief ? 'stop' : 'play'}
+                  >
                     {playingId === m.id && !playingBrief ? '◼' : '▶'}
                   </span>
                   {playingId === m.id && !playingBrief ? 'STOP' : 'SPEAK'}
@@ -673,7 +682,10 @@ export function ChatMessage({ message: m, index, render, app }: Props) {
                 disabled:opacity-40 disabled:cursor-not-allowed
                 transition-all"
                 >
-                  <span className={playingId === m.id && playingBrief ? 'animate-pulse' : ''}>
+                  <span
+                    className={`message-action-icon ${playingId === m.id && playingBrief ? 'animate-pulse' : ''}`}
+                    data-icon={playingId === m.id && playingBrief ? 'stop' : 'play'}
+                  >
                     {playingId === m.id && playingBrief ? '◼' : '▶'}
                   </span>
                   {playingId === m.id && playingBrief ? 'STOP' : 'BRIEF'}
@@ -698,7 +710,10 @@ export function ChatMessage({ message: m, index, render, app }: Props) {
                   hover:bg-neon-green/10 hover:border-neon-green/50
                   transition-all"
                 >
-                  🖼 OPEN IMG
+                  <span className="message-action-icon" data-icon="image">
+                    🖼
+                  </span>{' '}
+                  OPEN IMG
                 </button>
               ) : null}
             </div>

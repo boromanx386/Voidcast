@@ -6,23 +6,36 @@
    IBM Plex so long reads remain comfortable.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+/* The bundled files are latin only. This adds č ć š ž đ and other extended letters
+   on demand; offline those letters fall back to IBM Plex. */
+@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap');
+
 @font-face {
   font-family: 'Pixelify Sans';
   font-weight: 400 700;
   font-display: swap;
   src: url('./assets/fonts/pixelify-sans-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Silkscreen';
   font-weight: 400;
   font-display: swap;
   src: url('./assets/fonts/silkscreen-400-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 @font-face {
   font-family: 'Silkscreen';
   font-weight: 700;
   font-display: swap;
   src: url('./assets/fonts/silkscreen-700-latin.woff2') format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215;
 }
 /* Silkscreen's ampersand reads as "$" — borrow Plex Mono's for labels. */
 @font-face {
@@ -525,7 +538,7 @@ html[data-ui-theme='pixel'] .message-bubble .break-words :is(strong, h1, h2, h3,
   color: #f0f0f3 !important;
 }
 
-html[data-ui-theme='pixel'] .message-bubble .break-words :is(h1, h2, h3) {
+html[data-ui-theme='pixel'] .message-bubble .break-words :is(h1, h2, h3, strong) {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: 0;
@@ -552,8 +565,81 @@ html[data-ui-theme='pixel'] :is(.message-user, .message-assistant) li::marker {
   color: rgb(var(--color-neon-yellow));
 }
 
-html[data-ui-theme='pixel'] :is(.message-user, .message-assistant) ul > li {
-  list-style: square;
+/* Emphasis marks: square bullets, dotted rules, a solid quote bar. */
+html[data-ui-theme='pixel'] .message-bubble .break-words li > span.text-neon-cyan:first-child {
+  width: 6px;
+  height: 6px;
+  margin: 0.6em 4px 0 2px;
+  overflow: hidden;
+  background: rgb(var(--color-neon-yellow));
+  font-size: 0;
+}
+
+html[data-ui-theme='pixel'] .message-bubble .break-words hr {
+  border-top: 4px dotted #3a3a45;
+}
+
+html[data-ui-theme='pixel'] .message-bubble .break-words blockquote {
+  border-left: 4px solid rgb(var(--color-neon-yellow));
+  background: rgb(var(--color-neon-yellow) / 0.06);
+}
+
+/* Buttons inside bubbles (SPEAK, BRIEF, EDIT, OPEN IMG, COPY…): beveled keys that
+   sink when pressed. currentColor keeps each button's own accent. */
+html[data-ui-theme='pixel'] .message-bubble button.font-mono {
+  font-family: var(--font-label);
+  letter-spacing: 0.04em;
+}
+
+html[data-ui-theme='pixel'] .message-bubble button.font-mono.border {
+  border: var(--p) solid #3a3a45;
+  background: #23232b;
+  clip-path: var(--px-clip);
+  box-shadow:
+    inset 0 var(--p) 0 0 #34343f,
+    inset 0 calc(-1 * var(--p)) 0 0 #131317;
+  transition: none;
+}
+
+html[data-ui-theme='pixel'] .message-bubble button.font-mono.border:hover:not(:disabled) {
+  border-color: currentColor;
+  background: #2c2c36;
+}
+
+html[data-ui-theme='pixel'] .message-bubble button.font-mono.border:active:not(:disabled) {
+  box-shadow: inset 0 var(--p) 0 0 #131317;
+  transform: translateY(var(--p));
+}
+
+/* Text glyphs become 8x8 bitmap icons. */
+html[data-ui-theme='pixel'] .message-action-icon {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: currentColor;
+  font-size: 0;
+  mask: var(--icon) center / 100% 100% no-repeat;
+}
+
+html[data-ui-theme='pixel'] .message-action-icon[data-icon='play'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3Crect x='2' y='1' width='1' height='1'/%3E%3Crect x='1' y='2' width='1' height='1'/%3E%3Crect x='2' y='2' width='1' height='1'/%3E%3Crect x='3' y='2' width='1' height='1'/%3E%3Crect x='4' y='2' width='1' height='1'/%3E%3Crect x='1' y='3' width='1' height='1'/%3E%3Crect x='2' y='3' width='1' height='1'/%3E%3Crect x='3' y='3' width='1' height='1'/%3E%3Crect x='4' y='3' width='1' height='1'/%3E%3Crect x='5' y='3' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='1' y='4' width='1' height='1'/%3E%3Crect x='2' y='4' width='1' height='1'/%3E%3Crect x='3' y='4' width='1' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3Crect x='5' y='4' width='1' height='1'/%3E%3Crect x='6' y='4' width='1' height='1'/%3E%3Crect x='1' y='5' width='1' height='1'/%3E%3Crect x='2' y='5' width='1' height='1'/%3E%3Crect x='3' y='5' width='1' height='1'/%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='1' y='6' width='1' height='1'/%3E%3Crect x='2' y='6' width='1' height='1'/%3E%3C/svg%3E");
+}
+
+html[data-ui-theme='pixel'] .message-action-icon[data-icon='stop'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect x='1' y='1' width='1' height='1'/%3E%3Crect x='2' y='1' width='1' height='1'/%3E%3Crect x='3' y='1' width='1' height='1'/%3E%3Crect x='4' y='1' width='1' height='1'/%3E%3Crect x='5' y='1' width='1' height='1'/%3E%3Crect x='6' y='1' width='1' height='1'/%3E%3Crect x='1' y='2' width='1' height='1'/%3E%3Crect x='2' y='2' width='1' height='1'/%3E%3Crect x='3' y='2' width='1' height='1'/%3E%3Crect x='4' y='2' width='1' height='1'/%3E%3Crect x='5' y='2' width='1' height='1'/%3E%3Crect x='6' y='2' width='1' height='1'/%3E%3Crect x='1' y='3' width='1' height='1'/%3E%3Crect x='2' y='3' width='1' height='1'/%3E%3Crect x='3' y='3' width='1' height='1'/%3E%3Crect x='4' y='3' width='1' height='1'/%3E%3Crect x='5' y='3' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='1' y='4' width='1' height='1'/%3E%3Crect x='2' y='4' width='1' height='1'/%3E%3Crect x='3' y='4' width='1' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3Crect x='5' y='4' width='1' height='1'/%3E%3Crect x='6' y='4' width='1' height='1'/%3E%3Crect x='1' y='5' width='1' height='1'/%3E%3Crect x='2' y='5' width='1' height='1'/%3E%3Crect x='3' y='5' width='1' height='1'/%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='5' y='5' width='1' height='1'/%3E%3Crect x='6' y='5' width='1' height='1'/%3E%3Crect x='1' y='6' width='1' height='1'/%3E%3Crect x='2' y='6' width='1' height='1'/%3E%3Crect x='3' y='6' width='1' height='1'/%3E%3Crect x='4' y='6' width='1' height='1'/%3E%3Crect x='5' y='6' width='1' height='1'/%3E%3Crect x='6' y='6' width='1' height='1'/%3E%3C/svg%3E");
+}
+
+html[data-ui-theme='pixel'] .message-action-icon[data-icon='edit'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect x='5' y='0' width='1' height='1'/%3E%3Crect x='6' y='0' width='1' height='1'/%3E%3Crect x='4' y='1' width='1' height='1'/%3E%3Crect x='5' y='1' width='1' height='1'/%3E%3Crect x='6' y='1' width='1' height='1'/%3E%3Crect x='7' y='1' width='1' height='1'/%3E%3Crect x='3' y='2' width='1' height='1'/%3E%3Crect x='4' y='2' width='1' height='1'/%3E%3Crect x='5' y='2' width='1' height='1'/%3E%3Crect x='6' y='2' width='1' height='1'/%3E%3Crect x='2' y='3' width='1' height='1'/%3E%3Crect x='3' y='3' width='1' height='1'/%3E%3Crect x='4' y='3' width='1' height='1'/%3E%3Crect x='5' y='3' width='1' height='1'/%3E%3Crect x='1' y='4' width='1' height='1'/%3E%3Crect x='2' y='4' width='1' height='1'/%3E%3Crect x='3' y='4' width='1' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3Crect x='1' y='5' width='1' height='1'/%3E%3Crect x='2' y='5' width='1' height='1'/%3E%3Crect x='3' y='5' width='1' height='1'/%3E%3Crect x='0' y='6' width='1' height='1'/%3E%3Crect x='1' y='6' width='1' height='1'/%3E%3C/svg%3E");
+}
+
+html[data-ui-theme='pixel'] .message-action-icon[data-icon='image'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='1' height='1'/%3E%3Crect x='1' y='0' width='1' height='1'/%3E%3Crect x='2' y='0' width='1' height='1'/%3E%3Crect x='3' y='0' width='1' height='1'/%3E%3Crect x='4' y='0' width='1' height='1'/%3E%3Crect x='5' y='0' width='1' height='1'/%3E%3Crect x='6' y='0' width='1' height='1'/%3E%3Crect x='7' y='0' width='1' height='1'/%3E%3Crect x='0' y='1' width='1' height='1'/%3E%3Crect x='7' y='1' width='1' height='1'/%3E%3Crect x='0' y='2' width='1' height='1'/%3E%3Crect x='2' y='2' width='1' height='1'/%3E%3Crect x='3' y='2' width='1' height='1'/%3E%3Crect x='7' y='2' width='1' height='1'/%3E%3Crect x='0' y='3' width='1' height='1'/%3E%3Crect x='2' y='3' width='1' height='1'/%3E%3Crect x='3' y='3' width='1' height='1'/%3E%3Crect x='5' y='3' width='1' height='1'/%3E%3Crect x='7' y='3' width='1' height='1'/%3E%3Crect x='0' y='4' width='1' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3Crect x='5' y='4' width='1' height='1'/%3E%3Crect x='6' y='4' width='1' height='1'/%3E%3Crect x='7' y='4' width='1' height='1'/%3E%3Crect x='0' y='5' width='1' height='1'/%3E%3Crect x='2' y='5' width='1' height='1'/%3E%3Crect x='3' y='5' width='1' height='1'/%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='5' y='5' width='1' height='1'/%3E%3Crect x='6' y='5' width='1' height='1'/%3E%3Crect x='7' y='5' width='1' height='1'/%3E%3Crect x='0' y='6' width='1' height='1'/%3E%3Crect x='1' y='6' width='1' height='1'/%3E%3Crect x='2' y='6' width='1' height='1'/%3E%3Crect x='3' y='6' width='1' height='1'/%3E%3Crect x='4' y='6' width='1' height='1'/%3E%3Crect x='5' y='6' width='1' height='1'/%3E%3Crect x='6' y='6' width='1' height='1'/%3E%3Crect x='7' y='6' width='1' height='1'/%3E%3C/svg%3E");
+}
+
+html[data-ui-theme='pixel'] .message-action-icon[data-icon='download'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect x='3' y='0' width='1' height='1'/%3E%3Crect x='4' y='0' width='1' height='1'/%3E%3Crect x='3' y='1' width='1' height='1'/%3E%3Crect x='4' y='1' width='1' height='1'/%3E%3Crect x='3' y='2' width='1' height='1'/%3E%3Crect x='4' y='2' width='1' height='1'/%3E%3Crect x='1' y='3' width='1' height='1'/%3E%3Crect x='2' y='3' width='1' height='1'/%3E%3Crect x='3' y='3' width='1' height='1'/%3E%3Crect x='4' y='3' width='1' height='1'/%3E%3Crect x='5' y='3' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='2' y='4' width='1' height='1'/%3E%3Crect x='3' y='4' width='1' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3Crect x='5' y='4' width='1' height='1'/%3E%3Crect x='3' y='5' width='1' height='1'/%3E%3Crect x='4' y='5' width='1' height='1'/%3E%3Crect x='0' y='7' width='1' height='1'/%3E%3Crect x='1' y='7' width='1' height='1'/%3E%3Crect x='2' y='7' width='1' height='1'/%3E%3Crect x='3' y='7' width='1' height='1'/%3E%3Crect x='4' y='7' width='1' height='1'/%3E%3Crect x='5' y='7' width='1' height='1'/%3E%3Crect x='6' y='7' width='1' height='1'/%3E%3Crect x='7' y='7' width='1' height='1'/%3E%3C/svg%3E");
 }
 
 /* No entry animation. The base one fades from scale(0.98) with a per-message delay
@@ -564,6 +650,16 @@ html[data-ui-theme='pixel'] .animate-message-in {
 }
 
 /* ═══ Sidebar ═══ */
+html[data-ui-theme='pixel'] .sidebar-header button,
+html[data-ui-theme='pixel'] .coding-btn:not(.coding-btn--tree) {
+  font-family: var(--font-label);
+}
+
+html[data-ui-theme='pixel'] .sidebar-header > span {
+  font-family: var(--font-display);
+  font-size: 1rem;
+}
+
 html[data-ui-theme='pixel'] .session-item {
   border-left-width: var(--p);
 }
