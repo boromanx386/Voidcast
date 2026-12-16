@@ -49,7 +49,7 @@ If `output_path` is omitted, the desktop app saves the file in its generated-aud
 Type: `SttProvider = 'none' | 'openrouter' | 'whistle'`, default `'none'`.
 
 - **`none`** — speech-to-text disabled.
-- **`openrouter`** — OpenRouter Whisper transcription. Model field: `openrouterSttModel`, default `'openai/whisper-large-v3-turbo'`. Requires an API key and internet.
+- **`openrouter`** — OpenRouter transcription. Model field: `openrouterSttModel`, default `'openai/whisper-large-v3-turbo'`; the preset list also has `fish-audio/transcribe-2-pro:free`, and any other id can be entered as custom. Requires an API key and internet.
 - **`whistle`** — fully offline transcription via the bundled **cactus-needle** engine and the **Whistle** model (~16.9 MB, Apache-2.0). No API key or internet needed; runs on CPU through the local tools-server (`POST /stt/transcribe`). The renderer records with `MediaRecorder` (WebM/Opus), resamples the clip to 16 kHz mono WAV (`encodeWav16k` in `electron-app/src/lib/stt.ts`), and POSTs it to the server, which calls `needle.transcribe`. The record button appears for both `openrouter` and `whistle`, and `Ctrl+Alt+Shift+M` toggles it while the window is focused. Desktop-only (hidden in web standalone). Supports English, German, French, Spanish, Italian, Dutch and Polish — **not Serbian**; use `openrouter` for Serbian.
 
 Weights lookup order: `VOIDCAST_WHISTLE_WEIGHTS` env var → `<sys._MEIPASS>/whistle.cact` (packaged) → `~/.cache/cactus-needle/whistle/2.0.0/whistle.cact`. See [Third-Party Notices](../../THIRD_PARTY_NOTICES.md).

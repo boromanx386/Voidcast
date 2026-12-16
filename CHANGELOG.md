@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - **Pixel theme**: a new choice in Options → General → INTERFACE_THEME with the website's pixel-art look.
+- **Free speech-to-text model**: the OpenRouter STT model is now a dropdown that includes Fish Audio Transcribe 2 Pro (free).
 
 ### Changed
 

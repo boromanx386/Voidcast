@@ -1,6 +1,8 @@
 import type { AppSettings } from '@/lib/settings'
 import {
   FISH_AUDIO_VOICE_LABELS,
+  OPENROUTER_STT_MODEL_DEFAULT,
+  OPENROUTER_STT_MODEL_PRESETS,
   OPENROUTER_TTS_MODEL_DEFAULT,
   OPENROUTER_TTS_MODEL_PRESETS,
   openRouterTtsUsesReferenceVoice,
@@ -195,7 +197,7 @@ export function TtsOptionsPanel({
               }
             >
               <option value="none">Disabled</option>
-              <option value="openrouter">OpenRouter Whisper</option>
+              <option value="openrouter">OpenRouter</option>
               <option value="whistle">Whistle (local, 16.9 MB)</option>
             </select>
           </div>
@@ -209,14 +211,40 @@ export function TtsOptionsPanel({
               </p>
               <div className="form-group mt-3">
                 <label className="form-label">OPENROUTER_STT_MODEL</label>
-                <input
-                  className="cyber-input"
-                  value={settings.openrouterSttModel}
-                  onChange={(e) =>
-                    setSettings((s) => ({ ...s, openrouterSttModel: e.target.value }))
+                <select
+                  className="form-select"
+                  value={
+                    OPENROUTER_STT_MODEL_PRESETS.some((m) => m.id === settings.openrouterSttModel)
+                      ? settings.openrouterSttModel
+                      : '__custom__'
                   }
-                  placeholder="openai/whisper-large-v3-turbo"
-                />
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setSettings((s) => ({
+                      ...s,
+                      openrouterSttModel: v === '__custom__' ? '' : v,
+                    }))
+                  }}
+                >
+                  {OPENROUTER_STT_MODEL_PRESETS.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label}
+                    </option>
+                  ))}
+                  <option value="__custom__">Custom model id…</option>
+                </select>
+                {!OPENROUTER_STT_MODEL_PRESETS.some(
+                  (m) => m.id === settings.openrouterSttModel,
+                ) && (
+                  <input
+                    className="cyber-input mt-2"
+                    value={settings.openrouterSttModel}
+                    onChange={(e) =>
+                      setSettings((s) => ({ ...s, openrouterSttModel: e.target.value }))
+                    }
+                    placeholder={OPENROUTER_STT_MODEL_DEFAULT}
+                  />
+                )}
               </div>
             </div>
           )}

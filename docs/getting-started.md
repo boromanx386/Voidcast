@@ -28,7 +28,7 @@ Once a model is connected, a new install shows a short **Finish setting up** che
 
 1. **Images you attach** — the app checks whether the main model can see images (OpenRouter reports it per model, Ollama through `/api/show`; other providers ask you). If it can, the vision sub-agent stays off and pictures go straight to it. If not, you can pick a helper model that describes images for it (Options → Sub).
 2. **Image and music generation** — offered when you have an OpenRouter or Runware key; it picks which one the agent uses and its image and music models (the same lists as Options → Media), or turns the tools off. Without either key it points to Options → General.
-3. **Voice** — read aloud (OpenRouter or Runware, by the keys you have) and dictation (offline Whistle, or OpenRouter Whisper).
+3. **Voice** — read aloud (OpenRouter or Runware, by the keys you have) and dictation (offline Whistle, or OpenRouter).
 
 Everything it sets stays editable in Options. Installs updated from a version without the checklist never see it.
 

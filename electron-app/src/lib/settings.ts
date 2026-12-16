@@ -291,6 +291,13 @@ export const OPENROUTER_TTS_MODEL_PRESETS: Array<{ id: string; label: string }> 
   { id: 'fish-audio/s2.1-pro-free:free', label: 'Fish Audio S2.1 Pro Free (free)' },
 ]
 
+export const OPENROUTER_STT_MODEL_DEFAULT = 'openai/whisper-large-v3-turbo'
+
+export const OPENROUTER_STT_MODEL_PRESETS: Array<{ id: string; label: string }> = [
+  { id: OPENROUTER_STT_MODEL_DEFAULT, label: 'OpenAI Whisper Large V3 Turbo' },
+  { id: 'fish-audio/transcribe-2-pro:free', label: 'Fish Audio Transcribe 2 Pro (free)' },
+]
+
 export const OPENROUTER_TTS_VOICES_BY_MODEL: Record<string, readonly string[]> = {
   [OPENROUTER_TTS_MODEL_DEFAULT]: GEMINI_TTS_VOICES,
   'google/gemini-3.8-flash-tts': GEMINI_TTS_VOICES,
@@ -1594,9 +1601,9 @@ export type AppSettings = {
   ttsBaseUrl: string
   /** TTS backend provider. local = OmniVoice HTTP server, runware-xai = Runware xAI TTS. */
   ttsProvider: TtsProvider
-  /** STT backend provider. none = disabled, openrouter = OpenRouter Whisper. */
+  /** STT backend provider. none = disabled, openrouter = OpenRouter. */
   sttProvider: SttProvider
-  /** OpenRouter STT model id (Whisper). */
+  /** OpenRouter STT model id. */
   openrouterSttModel: string
   voiceInstruct: string
   /** auto = no instruct; design = instruct; clone = ref_audio + optional ref_text */
@@ -1813,7 +1820,7 @@ export const defaults: AppSettings = {
   ttsBaseUrl: 'http://127.0.0.1:8765',
   ttsProvider: 'openrouter-tts',
   sttProvider: 'none',
-  openrouterSttModel: 'openai/whisper-large-v3-turbo',
+  openrouterSttModel: OPENROUTER_STT_MODEL_DEFAULT,
   voiceInstruct: '',
   voiceMode: 'design',
   cloneRefText: '',

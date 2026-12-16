@@ -50,7 +50,7 @@ const TTS_LABEL: Partial<Record<TtsProvider, string>> = {
 const STT_LABEL: Record<SttProvider, string> = {
   none: 'Off',
   whistle: 'Whistle (offline, 17 MB, no key)',
-  openrouter: 'OpenRouter Whisper',
+  openrouter: 'OpenRouter',
 }
 
 /**
