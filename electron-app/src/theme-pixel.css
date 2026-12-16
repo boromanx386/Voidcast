@@ -609,8 +609,13 @@ html[data-ui-theme='pixel'] .message-bubble details summary {
   color: #a6a6b0 !important;
 }
 
-html[data-ui-theme='pixel'] .message-bubble .break-words :is(strong, h1, h2, h3, th) {
+html[data-ui-theme='pixel'] .message-bubble .break-words :is(h1, h2, h3, th) {
   color: #f0f0f3 !important;
+}
+
+/* Weight alone marks bold: a lighter colour on top of it reads as a glow. */
+html[data-ui-theme='pixel'] .message-bubble .break-words strong {
+  color: inherit !important;
 }
 
 /* Headings only: at body size the pixel face swallows the spaces between bold words. */
