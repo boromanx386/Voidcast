@@ -80,7 +80,7 @@ export function RunwareMusicOptionsPanel({ settings, setSettings, variant = 'sta
           }
         >
           <option value="runware">Runware (ACE-Step)</option>
-          <option value="openrouter">OpenRouter (Google Lyria 3)</option>
+          <option value="openrouter">OpenRouter (Google Lyria)</option>
         </select>
         <p className="mt-2 text-xs text-void-dim">
           {isOpenRouter

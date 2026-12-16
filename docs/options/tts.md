@@ -15,7 +15,7 @@ Default: `'openrouter-tts'`
 - **`none`** — speech output disabled. The **SPEAK** button is not rendered on assistant bubbles (the **OPEN IMG** button and the bubble footer stay), `AUTO_VOICE` does not fire, `onRead` returns early, playback already running is aborted, the 15 s health poll stops, `generate_tts` and `synthesizeSpeech` refuse, the footer dot reads **TTS disabled in Options -> TTS**, and the panel hides the provider fields, the TTS-shortcut box, `CHECK_TTS_STATUS`, `AUTO_VOICE`, `ENABLE_TTS_TOOL` and `CHUNK_SIZE`. Model/voice settings are preserved; pick a provider again to bring everything back.
 - **`local`** — your local OmniVoice HTTP server (default URL `http://127.0.0.1:8765`, field `ttsBaseUrl`). Voice design uses Qwen-style voice design; setup links point to OmniVoice docs.
 - **`runware-xai`** — Runware cloud xAI TTS (`runwareTtsModel`, default `'xai:tts@0'`). Uses xAI/gemini/minimax voices and sends `buildRunwareTtsSpeechPayload`-style options.
-- **`openrouter-tts`** — OpenRouter-hosted TTS (`openrouterTtsModel`, default `'google/gemini-3.1-flash-tts-preview'`, optional `openrouterTtsVoice`). Changing model resets the voice so the UI can re-offer voices valid for that model. The preset list includes `google/gemini-3.8-flash-tts` and `google/gemini-3.8-flash-lite-tts` (both share the full 30-voice Gemini catalog via `GEMINI_TTS_VOICES`, as does the 3.1 default) plus `fish-audio/s2.1-pro-free:free` (Fish Audio S2.1 Pro Free).
+- **`openrouter-tts`** — OpenRouter-hosted TTS (`openrouterTtsModel`, default `'google/gemini-3.1-flash-tts-preview'`, optional `openrouterTtsVoice`). Changing model resets the voice so the UI can re-offer voices valid for that model. The preset list includes `google/gemini-3.8-flash-tts` and `google/gemini-3.8-flash-lite-tts` (both share the full 30-voice Gemini catalog via `GEMINI_TTS_VOICES`, as does the 3.1 default) plus `fish-audio/s3-pro:free` (Fish Audio S3 Pro) and `fish-audio/s2.1-pro-free:free` (Fish Audio S2.1 Pro Free).
 
 The panel includes a **refresh TTS** button (`refreshTts`) to re-probe the local server; it is hidden while `ttsProvider === 'none'`.
 
@@ -28,9 +28,18 @@ Fish Audio models take a **free-form Fish Audio `reference_id`** as their voice,
 | `d75c270eaee14c8aa1e9e980cc37cf1b` | Peter Griffin | `FISH_AUDIO_PETER_VOICE` (default) |
 | `d7c74eccec0c4382bdc56c3a3b63d21f` | Rick Sanchez | `FISH_AUDIO_RICK_VOICE` |
 | `1936333080804be19655c6749b2ae7b2` | DL (Male/Old/Narration) | `FISH_AUDIO_NEUTRAL_VOICE` |
+| `b347db033a6549378b48d00acb0d06cd` | Selene | — |
+| `bf322df2096a46f18c579d0baa36f41d` | Adrian | — |
+| `933563129e564b19a115bedd57b7406a` | Sarah | — |
+| `e3cd384158934cc9a01029cd7d278634` | Laura | — |
+| `79d0bd3e4e5444b18f7b6d89b5927bf1` | Jordan | — |
+| `536d3a5e000945adb7038665781a4aca` | Ethan | — |
+| `9a9cf47702da476aa4629e2506d4a857` | Hannah | — |
+| `98655a12fa944e26b274c535e5e03842` | Egirl | — |
+| `802e3bc2b27e49c2995d23ef70e6ac89` | Energetic Male | — |
 
-- On **OpenRouter** (`openrouter-tts`) the model is `fish-audio/s2.1-pro-free:free`; `openRouterTtsUsesReferenceVoice()` (prefix `fish-audio/`) decides whether the voice field is a reference id or a fixed catalog id, and returns `FISH_AUDIO_TTS_VOICES` for these models.
-- On **Runware** (`runware-xai`) it is `fishaudio:s2.1@pro`, whose `RUNWARE_TTS_VOICES_BY_MODEL` entry lists the same family of free references with Peter Griffin first, so he is the model's default voice.
+- On **OpenRouter** (`openrouter-tts`) the models are `fish-audio/s3-pro:free` and `fish-audio/s2.1-pro-free:free`; `openRouterTtsUsesReferenceVoice()` (prefix `fish-audio/`) decides whether the voice field is a reference id or a fixed catalog id, and returns `FISH_AUDIO_TTS_VOICES` for these models.
+- On **Runware** (`runware-xai`) it is `fishaudio:s2.1@pro`, whose `RUNWARE_TTS_VOICES_BY_MODEL` entry is the same list with Peter Griffin first, so he is the model's default voice.
 - `FISH_AUDIO_DEFAULT_VOICE = FISH_AUDIO_PETER_VOICE`, so an empty voice field resolves to Peter Griffin instead of a random voice per request. Any other Fish Audio `reference_id` still works — type it into the voice field.
 
 ## Agent TTS (`generate_tts`)
@@ -40,6 +49,7 @@ When TTS tools are enabled, the agent can call `generate_tts` to synthesize the 
 - `text` — exact text to speak (required; maximum 8,000 characters after sanitization).
 - `output_path` — optional project-relative destination such as `public/audio/intro.mp3`; desktop-only and requires a coding project folder. Absolute paths and `..` traversal are rejected.
 - `filename` — optional base name when saving to the generated-audio folder.
+- `voice` — optional voice of the configured model, for that call only. `"list"` returns the available voices without generating audio. Not available with the local provider.
 - `voice_instruct` — optional per-request voice/style instruction when supported by the active provider.
 
 If `output_path` is omitted, the desktop app saves the file in its generated-audio folder and attaches the audio player to the chat result.

@@ -1,5 +1,5 @@
 /**
- * Music generation through OpenRouter audio-output models (Google Lyria 3).
+ * Music generation through OpenRouter audio-output models (Google Lyria).
  *
  * Lyria is not a speech endpoint: it runs on chat completions like an LLM and streams
  * the song as base64 chunks in `delta.audio.data`, next to optional text (lyrics or a

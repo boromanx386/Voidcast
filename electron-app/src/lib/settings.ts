@@ -36,8 +36,12 @@ export type MusicProvider = 'runware' | 'openrouter'
 export const OPENROUTER_TTS_MODEL_DEFAULT = 'google/gemini-3.1-flash-tts-preview'
 
 /** Default OpenRouter image model (Nano Banana 2 Lite). */
-/** Google Lyria 3 on OpenRouter: chat-completions models that stream the song as audio. */
+/** Google Lyria on OpenRouter: chat-completions models that stream the song as audio. */
 export const OPENROUTER_MUSIC_MODELS = [
+  {
+    id: 'google/lyria-4',
+    label: 'Lyria 4 — full song, 45 s to 5 min ($0.10 per song)',
+  },
   {
     id: 'google/lyria-3-pro-preview',
     label: 'Lyria 3 Pro — full song with vocals ($0.08 per song)',
@@ -48,7 +52,7 @@ export const OPENROUTER_MUSIC_MODELS = [
   },
 ] as const
 
-export const OPENROUTER_MUSIC_MODEL_DEFAULT = OPENROUTER_MUSIC_MODELS[0].id
+export const OPENROUTER_MUSIC_MODEL_DEFAULT = 'google/lyria-3-pro-preview'
 
 export function normalizeOpenRouterMusicModel(raw: unknown): string {
   const s = typeof raw === 'string' ? raw.trim() : ''
@@ -285,9 +289,10 @@ export const OPENROUTER_TTS_MODEL_PRESETS: Array<{ id: string; label: string }> 
   { id: 'hexgrad/kokoro-82m', label: 'hexgrad Kokoro 82M (cheapest)' },
   { id: 'mistralai/voxtral-mini-tts-2603', label: 'Mistral Voxtral Mini TTS' },
   { id: 'x-ai/grok-voice-tts-1.0', label: 'xAI Grok Voice TTS' },
-  { id: 'microsoft/mai-voice-2', label: 'Microsoft MAI-Voice-2' },
+  { id: 'microsoft/mai-voice-2.1', label: 'Microsoft MAI-Voice-2.1' },
   { id: 'canopylabs/orpheus-3b-0.1-ft', label: 'Canopy Orpheus 3B' },
-  { id: 'deepgram/flux-tts:free', label: 'Deepgram Flux TTS (free)' },
+  { id: 'deepgram/flux-tts', label: 'Deepgram Flux TTS' },
+  { id: 'fish-audio/s3-pro:free', label: 'Fish Audio S3 Pro (free)' },
   { id: 'fish-audio/s2.1-pro-free:free', label: 'Fish Audio S2.1 Pro Free (free)' },
 ]
 
@@ -319,14 +324,14 @@ export const OPENROUTER_TTS_VOICES_BY_MODEL: Record<string, readonly string[]> =
     'en_paul_frustrated',
   ],
   'x-ai/grok-voice-tts-1.0': ['eve', 'ara', 'rex', 'sal', 'leo'],
-  'microsoft/mai-voice-2': [
-    'en-US-Harper:MAI-Voice-2',
-    'es-MX-Valeria:MAI-Voice-2',
-    'fr-FR-Soleil:MAI-Voice-2',
-    'de-DE-Klaus:MAI-Voice-2',
+  'microsoft/mai-voice-2.1': [
+    'en-US-Harper:MAI-Voice-2.1',
+    'es-MX-Valeria:MAI-Voice-2.1',
+    'fr-FR-Soleil:MAI-Voice-2.1',
+    'de-DE-Klaus:MAI-Voice-2.1',
   ],
   'canopylabs/orpheus-3b-0.1-ft': ['tara', 'leah', 'jess', 'leo', 'dan'],
-  'deepgram/flux-tts:free': [
+  'deepgram/flux-tts': [
     'flux-haley-en',
     'flux-heather-en',
     'flux-priya-en',
@@ -355,19 +360,24 @@ export const FISH_AUDIO_PETER_VOICE = 'd75c270eaee14c8aa1e9e980cc37cf1b'
 export const FISH_AUDIO_RICK_VOICE = 'd7c74eccec0c4382bdc56c3a3b63d21f'
 export const FISH_AUDIO_NEUTRAL_VOICE = '1936333080804be19655c6749b2ae7b2'
 
-/** Fish Audio `reference_id` → display name (free OpenRouter picker; Runware has its own map). */
+/** Fish Audio `reference_id` → display name, for OpenRouter and Runware. First entry = default. */
 export const FISH_AUDIO_VOICE_LABELS: Record<string, string> = {
   [FISH_AUDIO_PETER_VOICE]: 'Peter Griffin',
   [FISH_AUDIO_RICK_VOICE]: 'Rick Sanchez',
   [FISH_AUDIO_NEUTRAL_VOICE]: 'DL (Male/Old/Narration)',
+  b347db033a6549378b48d00acb0d06cd: 'Selene',
+  bf322df2096a46f18c579d0baa36f41d: 'Adrian',
+  '933563129e564b19a115bedd57b7406a': 'Sarah',
+  e3cd384158934cc9a01029cd7d278634: 'Laura',
+  '79d0bd3e4e5444b18f7b6d89b5927bf1': 'Jordan',
+  '536d3a5e000945adb7038665781a4aca': 'Ethan',
+  '9a9cf47702da476aa4629e2506d4a857': 'Hannah',
+  '98655a12fa944e26b274c535e5e03842': 'Egirl',
+  '802e3bc2b27e49c2995d23ef70e6ac89': 'Energetic Male',
 }
 
 export const FISH_AUDIO_DEFAULT_VOICE = FISH_AUDIO_PETER_VOICE
-export const FISH_AUDIO_TTS_VOICES: readonly string[] = [
-  FISH_AUDIO_PETER_VOICE,
-  FISH_AUDIO_RICK_VOICE,
-  FISH_AUDIO_NEUTRAL_VOICE,
-]
+export const FISH_AUDIO_TTS_VOICES: readonly string[] = Object.keys(FISH_AUDIO_VOICE_LABELS)
 
 /** True for models whose `voice` is a free-form reference_id (Fish Audio), not a fixed catalog. */
 export function openRouterTtsUsesReferenceVoice(model: string): boolean {
@@ -396,6 +406,8 @@ export function normalizeOpenRouterTtsModel(model: string | undefined): string {
   ) {
     return OPENROUTER_TTS_MODEL_DEFAULT
   }
+  // OpenRouter removes MAI-Voice-2 on 2026-12-31; 2.1 has the same price and voices.
+  if (trimmed === 'microsoft/mai-voice-2') return 'microsoft/mai-voice-2.1'
   return trimmed
 }
 
@@ -902,33 +914,10 @@ export const RUNWARE_TTS_VOICES_BY_MODEL: Record<string, readonly string[]> = {
     'ono_anna',
     'uncle_fu',
   ],
-  'fishaudio:s2.1@pro': [
-    // Free fish.audio models (Peter Griffin, Rick Sanchez) — Peter is listed first so he is the model default voice.
-    'd75c270eaee14c8aa1e9e980cc37cf1b',
-    'd7c74eccec0c4382bdc56c3a3b63d21f',
-    'b347db033a6549378b48d00acb0d06cd',
-    'bf322df2096a46f18c579d0baa36f41d',
-    '933563129e564b19a115bedd57b7406a',
-    'e3cd384158934cc9a01029cd7d278634',
-    '79d0bd3e4e5444b18f7b6d89b5927bf1',
-    '536d3a5e000945adb7038665781a4aca',
-    '9a9cf47702da476aa4629e2506d4a857',
-    '98655a12fa944e26b274c535e5e03842',
-  ],
+  'fishaudio:s2.1@pro': FISH_AUDIO_TTS_VOICES,
 }
 
-export const RUNWARE_TTS_VOICE_LABELS: Record<string, string> = {
-  d75c270eaee14c8aa1e9e980cc37cf1b: 'Peter Griffin',
-  d7c74eccec0c4382bdc56c3a3b63d21f: 'Rick Sanchez',
-  b347db033a6549378b48d00acb0d06cd: 'Selene',
-  bf322df2096a46f18c579d0baa36f41d: 'Adrian',
-  '933563129e564b19a115bedd57b7406a': 'Sarah',
-  e3cd384158934cc9a01029cd7d278634: 'Laura',
-  '79d0bd3e4e5444b18f7b6d89b5927bf1': 'Jordan',
-  '536d3a5e000945adb7038665781a4aca': 'Ethan',
-  '9a9cf47702da476aa4629e2506d4a857': 'Hannah',
-  '98655a12fa944e26b274c535e5e03842': 'Egirl',
-}
+export const RUNWARE_TTS_VOICE_LABELS: Record<string, string> = FISH_AUDIO_VOICE_LABELS
 
 export function runwareTtsVoicesForModel(model: string): readonly string[] {
   const id = model.trim()
@@ -1709,7 +1698,7 @@ export type AppSettings = {
   runwareAutoSaveImages: boolean
   /** Music backend for the music tool. */
   musicProvider: MusicProvider
-  /** OpenRouter music model (Google Lyria 3) when musicProvider is openrouter. */
+  /** OpenRouter music model (Google Lyria) when musicProvider is openrouter. */
   openrouterMusicModel: string
   /** Active Runware music model id (ACE-Step turbo or base). */
   runwareMusicModel: string
@@ -2452,7 +2441,11 @@ function normalizeTts(s: AppSettings): AppSettings {
   const orTtsVoiceRaw = typeof s.openrouterTtsVoice === 'string' ? s.openrouterTtsVoice.trim() : ''
   const modelChanged = openrouterTtsModel !== previousModel
   const openrouterTtsVoice =
-    modelChanged && OPENAI_TTS_VOICES.has(orTtsVoiceRaw) ? '' : orTtsVoiceRaw
+    modelChanged && OPENAI_TTS_VOICES.has(orTtsVoiceRaw)
+      ? ''
+      : modelChanged
+        ? orTtsVoiceRaw.replace(/:MAI-Voice-2$/, ':MAI-Voice-2.1')
+        : orTtsVoiceRaw
   return {
     ...s,
     ttsProvider,

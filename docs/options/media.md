@@ -62,7 +62,8 @@ Configured Runware image models: **FLUX 9B** (`runware:400@6`), **Z Image Turbo*
 ### Provider (`musicProvider`)
 
 - **Runware (ACE-Step)** — the default; uses `runwareApiKey`. Everything below this section applies to it.
-- **OpenRouter (Google Lyria 3)** — uses `openrouterApiKey`. Pick the model in `openrouterMusicModel`:
+- **OpenRouter (Google Lyria)** — uses `openrouterApiKey`. Pick the model in `openrouterMusicModel`:
+  - **Lyria 4** (`google/lyria-4`) — full song, 45 seconds to 5 minutes, billed per song ($0.10 on OpenRouter as of December 2026).
   - **Lyria 3 Pro** (`google/lyria-3-pro-preview`) — full song with vocals and lyrics, billed per song ($0.08 on OpenRouter as of November 2026).
   - **Lyria 3 Clip** (`google/lyria-3-clip-preview`) — 30-second clip or loop, billed per clip ($0.04).
 

@@ -30,6 +30,7 @@ import {
 } from '@/lib/toolHandlers/helpers'
 import type { ToolHandlerFn, ToolHandlerRegistry } from '@/lib/toolExecTypes'
 import { synthesizeSpeech } from '@/lib/tts'
+import { resolveAgentTtsVoice } from '@/lib/ttsVoices'
 import { invokeSaveAudioBytes } from '@/lib/saveAudio'
 import {
   extensionFromAudioMime,
@@ -454,6 +455,12 @@ export const handleGenerateTts: ToolHandlerFn = async (args, ctx) => {
   if (tts.ttsProvider === 'none') {
     return 'Error: TTS is disabled in Options -> TTS.'
   }
+  let voice: string | undefined
+  if (typeof args.voice === 'string' && args.voice.trim()) {
+    const resolved = resolveAgentTtsVoice(tts, args.voice)
+    if ('message' in resolved) return resolved.message
+    voice = resolved.voice
+  }
   const rawText =
     typeof args.text === 'string' ? args.text : typeof args.prompt === 'string' ? args.prompt : ''
   const spoken = sanitizeForTts(rawText).trim()
@@ -508,11 +515,11 @@ export const handleGenerateTts: ToolHandlerFn = async (args, ctx) => {
       ttsProvider: tts.ttsProvider,
       openrouterApiKey: tts.openrouterApiKey,
       openrouterTtsModel: tts.openrouterTtsModel,
-      openrouterTtsVoice: tts.openrouterTtsVoice,
+      openrouterTtsVoice: voice ?? tts.openrouterTtsVoice,
       runwareApiBaseUrl: tts.runwareApiBaseUrl,
       runwareApiKey: tts.runwareApiKey,
       runwareTtsModel: tts.runwareTtsModel,
-      runwareXaiVoice: tts.runwareXaiVoice,
+      runwareXaiVoice: voice ?? tts.runwareXaiVoice,
       runwareXaiLanguage: tts.runwareXaiLanguage,
       runwarePositivePrompt: positivePrompt,
       runwareTtsSpeed: tts.runwareTtsSpeed,

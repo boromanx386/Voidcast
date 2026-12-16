@@ -125,7 +125,7 @@ Available tools:
 - **PDF Export** — agent writes a formatted PDF to a folder you configure (Python tools server / ReportLab)
 - **Image Generation** — Runware or **OpenRouter** (Gemini Flash Image, GPT Image 2)
 - **Image Edit** — Runware or OpenRouter; reference images from chat
-- **Music / Audio Generation** — Runware ACE-Step v1.5 (Turbo, Base, XL Turbo/Base/SFT) or Google Lyria 3 through OpenRouter; see below
+- **Music / Audio Generation** — Runware ACE-Step v1.5 (Turbo, Base, XL Turbo/Base/SFT) or Google Lyria through OpenRouter; see below
 - **Text-to-Speech** — `generate_tts` uses the active TTS provider and saves a real audio file; project-relative output paths are supported on desktop
 - **Plan Mode** — `enter_plan_mode` switches the chat into a read-only plan flow (explore first, then approve) before coding
 - **Coding Tools** — read, write, edit files; run git and shell commands (see below)
@@ -140,7 +140,7 @@ All providers share the same tool catalog and executor. See [Providers](#provide
 
 ### Music (Runware or Lyria)
 
-In **Options → Media → Music tool**, choose the provider: **Runware ACE-Step** or **Google Lyria 3** through OpenRouter (**Lyria 3 Pro** for full songs with vocals, **Lyria 3 Clip** for 30-second clips; uses your OpenRouter key). For Runware, pick **ACE-Step v1.5 Turbo** (fast defaults, steps capped at 20), **ACE-Step v1.5 Base** (higher quality, steps up to 300), or one of the 4B **XL** variants — **XL Turbo** (8-step distilled, steps capped at 20), **XL Base** (50-step CFG, up to 300 steps) and **XL SFT** (flagship quality, up to 300 steps). Each model keeps its own profile (duration, format, steps, seed). Tuning stays in Options — the agent does not override music parameters via tool args.
+In **Options → Media → Music tool**, choose the provider: **Runware ACE-Step** or **Google Lyria** through OpenRouter (**Lyria 4** or **Lyria 3 Pro** for full songs, **Lyria 3 Clip** for 30-second clips; uses your OpenRouter key). For Runware, pick **ACE-Step v1.5 Turbo** (fast defaults, steps capped at 20), **ACE-Step v1.5 Base** (higher quality, steps up to 300), or one of the 4B **XL** variants — **XL Turbo** (8-step distilled, steps capped at 20), **XL Base** (50-step CFG, up to 300 steps) and **XL SFT** (flagship quality, up to 300 steps). Each model keeps its own profile (duration, format, steps, seed). Tuning stays in Options — the agent does not override music parameters via tool args.
 
 ### PDF Export
 

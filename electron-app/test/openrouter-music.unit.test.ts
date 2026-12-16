@@ -75,7 +75,7 @@ describe('lyriaPromptText', () => {
 describe('music provider settings', () => {
   it('defaults to Runware and Lyria 3 Pro', () => {
     expect(defaults.musicProvider).toBe('runware')
-    expect(defaults.openrouterMusicModel).toBe(OPENROUTER_MUSIC_MODEL_DEFAULT)
+    expect(defaults.openrouterMusicModel).toBe('google/lyria-3-pro-preview')
     expect(normalizeOpenRouterMusicModel('  ')).toBe(OPENROUTER_MUSIC_MODEL_DEFAULT)
   })
   it('keeps a saved OpenRouter pick and drops an unknown provider', () => {

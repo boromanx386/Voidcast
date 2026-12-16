@@ -102,8 +102,8 @@ Configured Runware image models: FLUX 9B (`runware:400@6`), Z Image Turbo (`runw
 
 | Key                         | Type                                       | What it controls                                                                                                                       |
 | --------------------------- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `musicProvider`             | `'runware' \| 'openrouter'`                | Music backend for `generate_music_runware`: Runware ACE-Step (default) or Google Lyria 3 through OpenRouter.                             |
-| `openrouterMusicModel`      | `string`                                   | Lyria model when `musicProvider` is `openrouter` (`google/lyria-3-pro-preview` default, or `google/lyria-3-clip-preview`).             |
+| `musicProvider`             | `'runware' \| 'openrouter'`                | Music backend for `generate_music_runware`: Runware ACE-Step (default) or Google Lyria through OpenRouter.                             |
+| `openrouterMusicModel`      | `string`                                   | Lyria model when `musicProvider` is `openrouter` (`google/lyria-3-pro-preview` default, `google/lyria-4` or `google/lyria-3-clip-preview`).             |
 | `runwareMusicModel`         | `string`                                   | Active Runware music model id (`runware:ace-step@v1.5-turbo`, `…@v1.5-base`, `…@v1.5-xl-turbo`, `…@v1.5-xl-base`, or `…@v1.5-xl-sft`). |
 | `runwareMusicModelProfiles` | `Record<string, RunwareMusicModelProfile>` | Per-variant defaults for the ACE-Step music family.                                                                                    |
 | `runwareMusicGuidanceType`  | `'apg' \| 'cfg'`                           | Music guidance type.                                                                                                                   |

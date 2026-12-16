@@ -8,10 +8,16 @@ All notable changes to this project will be documented in this file.
 
 - **Pixel theme**: a new choice in Options → General → INTERFACE_THEME with the website's pixel-art look.
 - **Free speech-to-text model**: the OpenRouter STT model is now a dropdown that includes Fish Audio Transcribe 2 Pro (free).
+- **The agent can pick a voice**: `generate_tts` can list the voices of the TTS model set in Options and use any of them.
+- **Fish Audio S3 Pro (free)** is now in the OpenRouter TTS models.
+- **More Fish Audio voices**: 12 named voices to pick from, the same on OpenRouter and Runware.
+- **Lyria 4** is now in the OpenRouter music models ($0.10 per song).
 
 ### Changed
 
 - **Matrix theme reworked**: easier to read, with a new code rain that speeds up while the agent works.
+- **Deepgram Flux TTS is no longer free**: OpenRouter dropped the free version, so the preset now uses the paid model.
+- **MAI-Voice-2 replaced by 2.1**: OpenRouter removes the old model on December 31; saved settings switch automatically.
 
 ### Fixed
 

@@ -788,7 +788,7 @@ const GENERATE_MUSIC_RUNWARE_TOOL: AgentToolDefinition = {
   function: {
     name: 'generate_music_runware',
     description:
-      'Generate music or audio from a text prompt with the music provider picked in Options → Media (Runware ACE-Step, or Google Lyria 3 through OpenRouter, which picks its own length). Call it whenever the user asks for a song, beat, background music, jingle, soundtrack or vocals. If generation fails, report the tool error; if a retry then succeeds, just deliver the result without explaining the retry. Engine settings (model variant, denoising steps, CFG scale, output format, seed, guidance type) come from Options, so do not pass them. After success give a short caption; the app shows the player, so do not paste audio_url or links.',
+      'Generate music or audio from a text prompt with the music provider picked in Options → Media (Runware ACE-Step, or Google Lyria through OpenRouter, which picks its own length). Call it whenever the user asks for a song, beat, background music, jingle, soundtrack or vocals. If generation fails, report the tool error; if a retry then succeeds, just deliver the result without explaining the retry. Engine settings (model variant, denoising steps, CFG scale, output format, seed, guidance type) come from Options, so do not pass them. After success give a short caption; the app shows the player, so do not paste audio_url or links.',
     parameters: {
       type: 'object',
       properties: {
@@ -833,7 +833,7 @@ const GENERATE_TTS_TOOL: AgentToolDefinition = {
   function: {
     name: 'generate_tts',
     description:
-      "Synthesize speech with the user's active TTS provider (Local OmniVoice, Runware TTS or OpenRouter TTS) and save a real audio file. Call it for a voiceover, narration, TTS clip, spoken audio asset or speech saved into the project. Pass the exact text to speak. To place the file inside the coding project, pass output_path as a project-relative path (e.g. public/audio/intro.mp3); absolute paths and .. traversal are rejected. Without output_path the app saves into its generated-audio folder. Voice and provider come from Options → TTS. After success give a short caption; the app shows the player, so do not paste audio_path lines or links.",
+      "Synthesize speech with the user's active TTS provider (Local OmniVoice, Runware TTS or OpenRouter TTS) and save a real audio file. Call it for a voiceover, narration, TTS clip, spoken audio asset or speech saved into the project. Pass the exact text to speak. To place the file inside the coding project, pass output_path as a project-relative path (e.g. public/audio/intro.mp3); absolute paths and .. traversal are rejected. Without output_path the app saves into its generated-audio folder. Provider, model and default voice come from Options → TTS; pass voice to pick another voice of that model. After success give a short caption; the app shows the player, so do not paste audio_path lines or links.",
     parameters: {
       type: 'object',
       properties: {
@@ -850,6 +850,11 @@ const GENERATE_TTS_TOOL: AgentToolDefinition = {
           type: 'string',
           description:
             'Optional file base name when output_path is omitted (extension inferred from audio format).',
+        },
+        voice: {
+          type: 'string',
+          description:
+            'Optional voice of the configured model, for this call only. Pass "list" (text may be empty) to get the available voices without generating audio.',
         },
         voice_instruct: {
           type: 'string',
