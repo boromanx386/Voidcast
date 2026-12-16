@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { streamOpenRouterChat, type OpenRouterMessage } from '../src/lib/openrouter'
+import {
+  NVIDIA_MAX_IMAGES,
+  sanitizeMessagesForNvidia,
+  streamOpenRouterChat,
+  type OpenRouterMessage,
+} from '../src/lib/openrouter'
 
 const call = {
   id: 'call_1',
@@ -50,5 +55,23 @@ describe('NVIDIA message format', () => {
 
   it('leaves OpenRouter messages as they were', async () => {
     expect(await sentMessages('https://openrouter.ai/api/v1', 'qwen/qwen4')).toEqual(messages)
+  })
+
+  it('keeps only the newest images and leaves the history untouched', () => {
+    const history: OpenRouterMessage[] = Array.from({ length: 6 }, (_, i) => ({
+      role: 'tool',
+      tool_call_id: `call_${i}`,
+      content: [
+        { type: 'text', text: `image ${i}` },
+        { type: 'image_url', image_url: { url: `data:image/png;base64,${i}` } },
+      ],
+    }))
+    const before = structuredClone(history)
+    const out = sanitizeMessagesForNvidia(history)
+    const hasImage = out.map((m) => JSON.stringify(m.content).includes('"image_url"'))
+    expect(hasImage).toEqual([false, false, true, true, true, true])
+    expect(hasImage.filter(Boolean)).toHaveLength(NVIDIA_MAX_IMAGES)
+    expect(JSON.stringify(out[0].content)).toContain('image_recall')
+    expect(history).toEqual(before)
   })
 })

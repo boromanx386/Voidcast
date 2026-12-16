@@ -444,12 +444,41 @@ export function stripReasoningItems(messages: OpenRouterMessage[]): OpenRouterMe
 }
 
 /**
+ * Images NVIDIA accepts in one request, history included. Measured on qwen4-35b-a3b: four pass,
+ * a fifth gets the same misleading 422 as below. Some models there allow eight; four fits all.
+ */
+export const NVIDIA_MAX_IMAGES = 4
+
+/** Keeps the newest images; an older one becomes a note telling the model how to see it again. */
+function capImageParts(messages: OpenRouterMessage[], max: number): OpenRouterMessage[] {
+  const count = messages.reduce(
+    (n, m) =>
+      n + (Array.isArray(m.content) ? m.content.filter((p) => p.type === 'image_url').length : 0),
+    0,
+  )
+  let drop = count - max
+  if (drop <= 0) return messages
+  return messages.map((m) => {
+    if (drop <= 0 || !Array.isArray(m.content)) return m
+    const content = m.content.map((p) => {
+      if (p.type !== 'image_url' || drop <= 0) return p
+      drop--
+      return {
+        type: 'text' as const,
+        text: `[Older image left out: this provider accepts ${max} images per request. Call image_recall if you need to see it again.]`,
+      }
+    })
+    return { ...m, content } as OpenRouterMessage
+  })
+}
+
+/**
  * NVIDIA's hosted API refuses assistant / tool messages with keys outside the OpenAI schema,
  * and reports it as 422 "input rejected by content safety screening". So no `name` on tool
  * results, and reasoning goes back as `reasoning_content`, the key NVIDIA knows.
  */
 export function sanitizeMessagesForNvidia(messages: OpenRouterMessage[]): OpenRouterMessage[] {
-  return messages.map((m) => {
+  return capImageParts(messages, NVIDIA_MAX_IMAGES).map((m) => {
     if (m.role === 'tool') {
       return { role: 'tool', tool_call_id: m.tool_call_id, content: m.content }
     }
