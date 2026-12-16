@@ -2,13 +2,14 @@
    Pixel — the look of the Voidcast website, brought into the app.
    Obsidian's neutral dark with the site's palette, square pixel geometry:
    2px frames with notched corners, flat offset shadows instead of glows,
-   pixel display/label fonts, stepped motion. Body text and code stay in
-   IBM Plex so long reads remain comfortable.
+   pixel display/label fonts, stepped motion. Body text is Chakra Petch: its cut
+   corners suit the pixels, yet it is an ordinary outline font, so long reads
+   remain comfortable. Code stays in IBM Plex Mono.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* The bundled files are latin only. This adds č ć š ž đ and other extended letters
-   on demand; offline those letters fall back to IBM Plex. */
-@import url('https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap');
+/* Body text, plus č ć š ž đ and other extended letters missing from the bundled
+   latin-only files. Offline, all of it falls back to IBM Plex. */
+@import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,400;0,600;0,700;1,400&family=Pixelify+Sans:wght@400..700&family=Silkscreen:wght@400;700&display=swap');
 
 @font-face {
   font-family: 'Pixelify Sans';
@@ -106,7 +107,7 @@ html[data-ui-theme='pixel'] {
   --coding-find-active-fg: 91 157 245;
   --coding-find-status-fg: 226 176 76;
 
-  --font-body: 'IBM Plex Sans', system-ui, 'Segoe UI', sans-serif;
+  --font-body: 'Chakra Petch', 'IBM Plex Sans', system-ui, 'Segoe UI', sans-serif;
   --font-mono: 'IBM Plex Mono', 'JetBrains Mono', Consolas, monospace;
   --font-display: 'Pixelify Sans', 'IBM Plex Sans', sans-serif;
   --font-label: 'Label Amp', 'Silkscreen', 'IBM Plex Mono', monospace;
@@ -337,8 +338,6 @@ html[data-ui-theme='pixel']
     .cyber-panel,
     .clip-cyber,
     .clip-cyber-sm,
-    .message-user,
-    .message-assistant,
     .voidcast-textarea,
     .send-btn,
     .composer-send-btn,
@@ -358,8 +357,6 @@ html[data-ui-theme='pixel']
     .cyber-btn,
     .cyber-input,
     .cyber-panel,
-    .message-user,
-    .message-assistant,
     .voidcast-textarea,
     .send-btn,
     .composer-send-btn,
@@ -383,29 +380,35 @@ html[data-ui-theme='pixel'] :is(.form-input, .form-select) {
   clip-path: var(--px-clip);
 }
 
-/* ═══ Buttons — flat, stepped press, no lift or glow ═══ */
-html[data-ui-theme='pixel'] .cyber-btn {
-  background: #1d1d23;
-  border-color: #2c2c35;
-  color: #e7e7ea;
-  box-shadow: none;
-  transition:
-    transform 0.12s steps(2),
-    background-color 0.15s,
-    border-color 0.15s;
+/* ═══ Buttons — keycaps: lit top edge, thick dark lip, sink when pressed ═══ */
+html[data-ui-theme='pixel'] :is(.cyber-btn, .composer-toolbar-btn, .composer-mode-trigger) {
+  background: #23232b;
+  border-color: #3a3a45;
+  box-shadow:
+    inset 0 var(--p) 0 0 #3d3d4a,
+    inset 0 -4px 0 0 #131317;
+  transition: none;
 }
 
-html[data-ui-theme='pixel'] .cyber-btn:hover {
-  background: #23232b;
+html[data-ui-theme='pixel'] .cyber-btn {
+  color: #e7e7ea;
+}
+
+html[data-ui-theme='pixel']
+  :is(.cyber-btn, .composer-toolbar-btn, .composer-mode-trigger):hover:not(:disabled) {
+  background: #2c2c36;
   border-color: rgb(var(--color-neon-cyan));
   color: rgb(var(--color-neon-cyan));
-  box-shadow: none;
+  box-shadow:
+    inset 0 var(--p) 0 0 #4a4a59,
+    inset 0 -4px 0 0 #131317;
   transform: none;
 }
 
-html[data-ui-theme='pixel'] .cyber-btn:active {
+html[data-ui-theme='pixel']
+  :is(.cyber-btn, .composer-toolbar-btn, .composer-mode-trigger):active:not(:disabled) {
+  box-shadow: inset 0 var(--p) 0 0 #131317;
   transform: translateY(var(--p));
-  box-shadow: none;
 }
 
 html[data-ui-theme='pixel'] .cyber-btn-danger:hover {
@@ -418,7 +421,9 @@ html[data-ui-theme='pixel'] :is(.send-btn, .composer-send-btn) {
   background: rgb(var(--color-neon-cyan)) !important;
   border-color: #2c5c9e !important;
   color: #0a1626 !important;
-  box-shadow: inset 0 calc(-1 * var(--p)) 0 0 #2c5c9e;
+  box-shadow:
+    inset 0 var(--p) 0 0 #9cc5fb,
+    inset 0 -4px 0 0 #2c5c9e;
 }
 
 html[data-ui-theme='pixel'] :is(.send-btn, .composer-send-btn):hover:not(:disabled) {
@@ -435,17 +440,6 @@ html[data-ui-theme='pixel'] :is(.send-btn, .composer-send-btn):disabled {
   border-color: #2c2c35 !important;
   color: #8b8b96 !important;
   box-shadow: none;
-}
-
-html[data-ui-theme='pixel'] :is(.composer-toolbar-btn, .composer-mode-trigger) {
-  background: #0f0f12;
-  border-color: #2c2c35;
-}
-
-html[data-ui-theme='pixel']
-  :is(.composer-toolbar-btn, .composer-mode-trigger):hover:not(:disabled) {
-  border-color: rgb(var(--color-neon-cyan) / 0.7);
-  background: #1d1d23;
 }
 
 html[data-ui-theme='pixel'] :is(.composer-mode-dropdown, .composer-think-dropdown) {
@@ -497,29 +491,103 @@ html[data-ui-theme='pixel'] .toggle-thumb {
 }
 
 /* ═══ Messages ═══ */
+/* Dialogue boxes from an old RPG: a thick notched frame, a hard lip below, a name
+   plate on the top edge and a stepped tail toward the speaker. The frame is four
+   offset shadows, not a border, because the plate and tail must stick out and the
+   notching clip-path would cut them off. */
+html[data-ui-theme='pixel'] .message-bubble {
+  --frame: #35557f;
+  --plate: rgb(var(--color-neon-cyan));
+  --f: 3px;
+  position: relative;
+  margin: 10px var(--f) var(--f);
+  padding-top: 1.25rem;
+  /* Wide content is still cut, but only past the plate and the tail. */
+  overflow: clip;
+  overflow-clip-margin: 18px;
+  clip-path: none;
+  border: 0;
+  background: #16161a;
+  color: #dcdce2 !important;
+  box-shadow:
+    0 calc(-1 * var(--f)) 0 0 var(--frame),
+    0 var(--f) 0 0 var(--frame),
+    calc(-1 * var(--f)) 0 0 0 var(--frame),
+    var(--f) 0 0 0 var(--frame),
+    0 calc(2 * var(--f)) 0 0 #08080a;
+}
+
 html[data-ui-theme='pixel'] .message-user {
-  background: #1d1d23;
-  border-color: #2c2c35;
+  --frame: #6e5729;
+  --plate: rgb(var(--color-neon-yellow));
+  background: #1f1c17;
   color: #e7e7ea !important;
 }
 
-html[data-ui-theme='pixel'] .message-assistant {
-  background: #16161a;
-  border-color: #212128;
-  color: #dcdce2 !important;
+html[data-ui-theme='pixel'] .message-bubble::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 18px;
+  width: 18px;
+  height: 15px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 5' shape-rendering='crispEdges'%3E%3Cpath fill='%2335557f' d='M0 0h1v1h-1zM5 0h1v1h-1zM0 1h1v1h-1zM4 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1z'/%3E%3Cpath fill='%2316161a' d='M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM1 3h1v1h-1z'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+}
+
+html[data-ui-theme='pixel'] .message-user::after {
+  right: 18px;
+  left: auto;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 5' shape-rendering='crispEdges'%3E%3Cpath fill='%236e5729' d='M0 0h1v1h-1zM5 0h1v1h-1zM1 1h1v1h-1zM5 1h1v1h-1zM2 2h1v1h-1zM5 2h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1z'/%3E%3Cpath fill='%231f1c17' d='M1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM4 3h1v1h-1z'/%3E%3C/svg%3E");
+}
+
+/* Name plate, dissolving into dots on the side that faces the middle of the chat. */
+html[data-ui-theme='pixel'] .message-bubble .message-meta {
+  position: absolute;
+  top: -12px;
+  left: 12px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+
+html[data-ui-theme='pixel'] .message-user .message-meta {
+  right: 12px;
+  left: auto;
+  flex-direction: row-reverse;
 }
 
 html[data-ui-theme='pixel'] .message-bubble .message-role {
-  color: #8b8b96 !important;
+  padding: 0 8px;
+  background: var(--plate);
+  color: #0f0f12 !important;
   font-size: 0.68rem;
+  line-height: 20px;
 }
 
-html[data-ui-theme='pixel'] .message-container.user .message-role {
-  color: rgb(var(--color-neon-yellow)) !important;
+html[data-ui-theme='pixel'] .message-bubble .message-role + span {
+  height: 20px;
+  margin: 0;
+  background: #1f1c17;
 }
 
-html[data-ui-theme='pixel'] .message-container.assistant .message-role {
-  color: rgb(var(--color-neon-cyan)) !important;
+html[data-ui-theme='pixel'] .message-bubble .message-meta::after {
+  content: '';
+  width: 40px;
+  height: 20px;
+  background: var(--plate);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM10 0h1v1h-1zM12 0h1v1h-1zM14 0h1v1h-1zM16 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM3 1h1v1h-1zM5 1h1v1h-1zM7 1h1v1h-1zM9 1h1v1h-1zM11 1h1v1h-1zM13 1h1v1h-1zM0 2h1v1h-1zM1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM10 2h1v1h-1zM12 2h1v1h-1zM14 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM5 3h1v1h-1zM7 3h1v1h-1zM9 3h1v1h-1zM11 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM3 5h1v1h-1zM5 5h1v1h-1zM7 5h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM5 7h1v1h-1zM7 7h1v1h-1zM9 7h1v1h-1zM11 7h1v1h-1zM0 8h1v1h-1zM1 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h1v1h-1zM16 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM9 9h1v1h-1zM11 9h1v1h-1zM13 9h1v1h-1z'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+}
+
+html[data-ui-theme='pixel'] .message-user .message-meta::after {
+  transform: scaleX(-1);
+}
+
+/* The rule above the action row. */
+html[data-ui-theme='pixel'] .message-bubble > .border-t {
+  border-top: var(--p) dotted #3a3a45;
 }
 
 html[data-ui-theme='pixel'] .message-bubble details {
@@ -538,10 +606,12 @@ html[data-ui-theme='pixel'] .message-bubble .break-words :is(strong, h1, h2, h3,
   color: #f0f0f3 !important;
 }
 
-html[data-ui-theme='pixel'] .message-bubble .break-words :is(h1, h2, h3, strong) {
+/* Headings only: at body size the pixel face swallows the spaces between bold words. */
+html[data-ui-theme='pixel'] .message-bubble .break-words :is(h1, h2, h3) {
   font-family: var(--font-display);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0;
+  word-spacing: 0.15em;
 }
 
 html[data-ui-theme='pixel'] .message-bubble .break-words a {
@@ -596,8 +666,9 @@ html[data-ui-theme='pixel'] .message-bubble button.font-mono.border {
   background: #23232b;
   clip-path: var(--px-clip);
   box-shadow:
-    inset 0 var(--p) 0 0 #34343f,
-    inset 0 calc(-1 * var(--p)) 0 0 #131317;
+    inset 0 var(--p) 0 0 #3d3d4a,
+    inset 0 -4px 0 0 #131317;
+  padding-bottom: 9px;
   transition: none;
 }
 
@@ -802,7 +873,14 @@ html[data-ui-theme='pixel'] .border-void-muted\/50 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-ui-theme='pixel'] :is(.cyber-btn, .send-btn, .composer-send-btn):active {
+  html[data-ui-theme='pixel']
+    :is(
+      .cyber-btn,
+      .composer-toolbar-btn,
+      .composer-mode-trigger,
+      .send-btn,
+      .composer-send-btn
+    ):active:not(:disabled) {
     transform: none;
   }
 }
