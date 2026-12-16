@@ -16,6 +16,8 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - **Matrix theme reworked**: easier to read, with a new code rain that speeds up while the agent works.
+- **Blood Moon theme reworked**: a red moon behind the chat, gothic headings and antique-style frames.
+- **Tidier chat in every theme**: cut corners keep their outline, and your messages no longer reserve an empty row for EDIT.
 - **Deepgram Flux TTS is no longer free**: OpenRouter dropped the free version, so the preset now uses the paid model.
 - **MAI-Voice-2 replaced by 2.1**: OpenRouter removes the old model on December 31; saved settings switch automatically.
 

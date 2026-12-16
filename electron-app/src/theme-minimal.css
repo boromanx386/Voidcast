@@ -149,6 +149,7 @@ html[data-ui-theme='minimal'] .voidcast-input-area::before {
 html[data-ui-theme='minimal'] .voidcast-textarea {
   clip-path: none;
   border-radius: 0.5rem;
+  corner-shape: round;
   background: #18181b;
   border-color: #3f3f46;
   font-family: inherit;
@@ -162,6 +163,7 @@ html[data-ui-theme='minimal'] .voidcast-textarea:focus {
 html[data-ui-theme='minimal'] .send-btn {
   clip-path: none;
   border-radius: 0.5rem;
+  corner-shape: round;
   background: #27272a;
   border-color: rgba(99, 102, 241, 0.35);
   color: #c7d2fe;
@@ -174,14 +176,17 @@ html[data-ui-theme='minimal'] .send-btn:hover:not(:disabled) {
 }
 
 html[data-ui-theme='minimal'] .composer-toolbar-btn,
-html[data-ui-theme='minimal'] .composer-mode-trigger {
+html[data-ui-theme='minimal'] .composer-mode-trigger,
+html[data-ui-theme='minimal'] .composer-think-trigger {
   clip-path: none;
   border-radius: 0.375rem;
+  corner-shape: round;
 }
 
 html[data-ui-theme='minimal'] .composer-send-btn {
   clip-path: none;
   border-radius: 0.375rem;
+  corner-shape: round;
   background: #27272a;
   border-color: rgba(99, 102, 241, 0.35);
   color: #c7d2fe;
@@ -196,6 +201,7 @@ html[data-ui-theme='minimal'] .composer-send-btn:hover:not(:disabled) {
 html[data-ui-theme='minimal'] .cyber-btn {
   clip-path: none;
   border-radius: 0.375rem;
+  corner-shape: round;
   background: #27272a;
   border-color: #3f3f46;
   color: #e4e4e7;
@@ -222,6 +228,7 @@ html[data-ui-theme='minimal'] .cyber-btn-danger:hover {
 html[data-ui-theme='minimal'] .cyber-input {
   clip-path: none;
   border-radius: 0.375rem;
+  corner-shape: round;
   background: #18181b;
   border-color: #3f3f46;
   font-family: inherit;
@@ -235,6 +242,7 @@ html[data-ui-theme='minimal'] .cyber-input:focus {
 html[data-ui-theme='minimal'] .cyber-panel {
   clip-path: none;
   border-radius: 0.75rem;
+  corner-shape: round;
   background: rgba(24, 24, 27, 0.95);
   border-color: #3f3f46;
 }
@@ -278,6 +286,7 @@ html[data-ui-theme='minimal'] .form-select {
 html[data-ui-theme='minimal'] .message-user {
   clip-path: none;
   border-radius: 0.75rem;
+  corner-shape: round;
   background: rgba(99, 102, 241, 0.09);
   border-color: rgba(99, 102, 241, 0.26);
 }
@@ -285,6 +294,7 @@ html[data-ui-theme='minimal'] .message-user {
 html[data-ui-theme='minimal'] .message-assistant {
   clip-path: none;
   border-radius: 0.75rem;
+  corner-shape: round;
   background: rgba(39, 39, 42, 0.9);
   border-color: #3f3f46;
 }
@@ -340,6 +350,7 @@ html[data-ui-theme='minimal'] .modal-overlay {
 html[data-ui-theme='minimal'] .modal-content {
   clip-path: none;
   border-radius: 0.75rem;
+  corner-shape: round;
   border-color: #3f3f46;
 }
 

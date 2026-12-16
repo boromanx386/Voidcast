@@ -306,18 +306,24 @@
 
   /* ============ UI COMPONENTS ============ */
 
+  /* Chamfers are beveled radii, not clip-paths: a clip-path cuts the border off along the
+     diagonal. Themes that round these corners reset corner-shape. */
+
   /* Cyber button */
   .cyber-btn {
     @apply relative px-6 py-2.5 font-mono font-semibold text-sm uppercase tracking-wider;
     @apply border border-neon-cyan/50 bg-void-dark;
     @apply transition-all duration-200 ease-out;
-    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+    border-radius: 0 8px;
+    corner-shape: bevel;
   }
 
   .cyber-btn::before {
     content: '';
     @apply absolute inset-0 opacity-0 transition-opacity duration-200;
     background: linear-gradient(135deg, rgb(var(--color-neon-cyan) / 0.2) 0%, transparent 50%);
+    border-radius: inherit;
+    corner-shape: inherit;
   }
 
   .cyber-btn:hover::before {
@@ -342,7 +348,8 @@
   /* Danger button variant */
   .cyber-btn-danger {
     @apply border-neon-red/50;
-    clip-path: polygon(0 8px, 8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+    border-radius: 8px 0;
+    corner-shape: bevel;
   }
 
   .cyber-btn-danger:hover {
@@ -358,7 +365,8 @@
     @apply bg-void-black border border-void-muted;
     @apply text-void-white placeholder:text-void-dim;
     @apply transition-all duration-200;
-    clip-path: polygon(0 4px, 4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%);
+    border-radius: 4px 0;
+    corner-shape: bevel;
   }
 
   .cyber-input:hover {
@@ -377,16 +385,8 @@
   .cyber-panel {
     @apply relative bg-void-dark/80 backdrop-blur-sm;
     @apply border border-void-muted;
-    clip-path: polygon(
-      0 8px,
-      8px 0,
-      calc(100% - 8px) 0,
-      100% 8px,
-      100% calc(100% - 8px),
-      calc(100% - 8px) 100%,
-      8px 100%,
-      0 calc(100% - 8px)
-    );
+    border-radius: 8px;
+    corner-shape: bevel;
   }
 
   .cyber-panel::before {
@@ -417,22 +417,27 @@
   .cyber-panel .corner-bl,
   .cyber-panel .corner-br {
     @apply absolute w-4 h-4 border-neon-cyan;
+    corner-shape: bevel;
   }
 
   .cyber-panel .corner-tl {
     @apply top-0 left-0 border-l-2 border-t-2;
+    border-top-left-radius: 8px;
   }
 
   .cyber-panel .corner-tr {
     @apply top-0 right-0 border-r-2 border-t-2;
+    border-top-right-radius: 8px;
   }
 
   .cyber-panel .corner-bl {
     @apply bottom-0 left-0 border-b-2 border-l-2;
+    border-bottom-left-radius: 8px;
   }
 
   .cyber-panel .corner-br {
     @apply bottom-0 right-0 border-b-2 border-r-2;
+    border-bottom-right-radius: 8px;
   }
 
   /* Status indicator */
@@ -614,14 +619,8 @@
       rgb(var(--color-neon-purple) / 0.05) 100%
     );
     border: 1px solid rgb(var(--color-neon-purple) / 0.3);
-    clip-path: polygon(
-      0 0,
-      calc(100% - 12px) 0,
-      100% 12px,
-      100% 100%,
-      12px 100%,
-      0 calc(100% - 12px)
-    );
+    border-radius: 0 12px;
+    corner-shape: bevel;
   }
 
   /* Assistant message */
@@ -633,14 +632,8 @@
       rgb(var(--color-neon-cyan) / 0.02) 100%
     );
     border: 1px solid rgb(var(--color-neon-cyan) / 0.2);
-    clip-path: polygon(
-      12px 0,
-      100% 0,
-      100% calc(100% - 12px),
-      calc(100% - 12px) 100%,
-      0 100%,
-      0 12px
-    );
+    border-radius: 12px 0;
+    corner-shape: bevel;
   }
 
   /* Tool message */

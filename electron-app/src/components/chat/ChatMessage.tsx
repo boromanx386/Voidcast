@@ -610,11 +610,11 @@ export function ChatMessage({ message: m, index, render, app }: Props) {
 
         {/* Actions for user */}
         {m.role === 'user' && !editingMessageId && (
-          <div className="mt-2 flex flex-wrap gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+          <div className="message-user-actions">
             <button
               type="button"
               onClick={() => startEdit(m)}
-              className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-mono
+              className="inline-flex items-center gap-2 px-2 py-0.5 text-xs font-mono
                 border border-void-muted/50 text-void-dim
                 hover:border-neon-cyan/50 hover:text-neon-cyan
                 transition-all"

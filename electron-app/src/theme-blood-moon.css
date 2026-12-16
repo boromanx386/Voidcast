@@ -1,27 +1,38 @@
-/* Blood Moon — dark, clean, black text in balloons */
+/* ═══════════════════════════════════════════════════════════════════════════
+   Blood Moon — gothic night: wine-black surfaces, a dim red moon behind the chat,
+   old-style headings and scooped corners with a double line, like antique frames.
+   Reading text is warm ivory; crimson is kept for what is live or clickable, and
+   antique gold marks the user.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Offline, headings fall back to the system serif. */
+@import url('https://fonts.googleapis.com/css2?family=Grenze:wght@500;600&family=Grenze+Gotisch:wght@500&display=swap');
 
 html[data-ui-theme='blood-moon'] {
-  --color-void-black: 10 10 12;
-  --color-void-dark: 18 18 22;
-  --color-void-mid: 28 28 34;
-  --color-void-muted: 55 55 65;
-  --color-void-dim: 145 145 158;
-  --color-void-text: 200 200 210;
-  --color-void-light: 240 240 245;
-  --color-void-white: 255 255 255;
+  --color-void-black: 11 6 8;
+  --color-void-dark: 20 10 13;
+  --color-void-mid: 36 18 22;
+  --color-void-muted: 78 43 49;
+  --color-void-dim: 170 140 143;
+  --color-void-text: 216 200 199;
+  --color-void-light: 236 224 221;
+  --color-void-white: 250 242 238;
 
-  --color-neon-cyan: 220 40 60;
-  --color-neon-magenta: 255 60 80;
-  --color-neon-green: 220 40 60;
-  --color-neon-yellow: 255 80 60;
-  --color-neon-red: 255 40 40;
-  --color-neon-purple: 180 50 80;
-  --color-neon-orange: 255 100 60;
+  --color-neon-cyan: 238 88 94;
+  --color-neon-cyan-dim: 138 36 44;
+  --color-neon-magenta: 222 110 140;
+  --color-neon-magenta-dim: 120 48 70;
+  --color-neon-green: 150 190 140;
+  --color-neon-green-dim: 80 110 74;
+  --color-neon-yellow: 224 178 102;
+  --color-neon-red: 255 108 78;
+  --color-neon-purple: 198 142 196;
+  --color-neon-orange: 236 142 84;
 
-  --ui-accent-rgb: 220, 40, 60;
+  --ui-accent-rgb: 238, 88, 94;
 
   /* Coding panel keeps functional green/red distinction despite crimson neon remap. */
-  --coding-accent-fg: 220 40 60;
+  --coding-accent-fg: 238 88 94;
   --coding-preview-label-fg: 90 200 150;
   --coding-edit-label-fg: 255 170 90;
   --coding-terminal-label-fg: 255 170 90;
@@ -45,172 +56,264 @@ html[data-ui-theme='blood-moon'] {
   --coding-find-mark-fg: 255 200 100;
   --coding-find-active-fg: 160 140 220;
   --coding-find-status-fg: 255 170 90;
+
+  --font-display: 'Grenze', Georgia, 'Times New Roman', serif;
+
+  --bm-line: #4a252c;
+  --bm-moon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'%3E%3Cdefs%3E%3CradialGradient id='g' cx='.4' cy='.38' r='.65'%3E%3Cstop offset='0' stop-color='%23d8573f'/%3E%3Cstop offset='.55' stop-color='%2396261f'/%3E%3Cstop offset='1' stop-color='%233c0a0f'/%3E%3C/radialGradient%3E%3CradialGradient id='h'%3E%3Cstop offset='.5' stop-color='%23b3261e' stop-opacity='.5'/%3E%3Cstop offset='1' stop-color='%23b3261e' stop-opacity='0'/%3E%3C/radialGradient%3E%3Cfilter id='n' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='5' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .1  0 0 0 0 .01  0 0 0 0 .02  0 0 0 4 -1.9'/%3E%3CfeComposite in2='SourceGraphic' operator='in'/%3E%3C/filter%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='1.5'/%3E%3C/filter%3E%3C/defs%3E%3Ccircle cx='300' cy='300' r='300' fill='url(%23h)'/%3E%3Cg filter='url(%23b)'%3E%3Ccircle cx='300' cy='300' r='170' fill='url(%23g)'/%3E%3Ccircle cx='300' cy='300' r='170' filter='url(%23n)' opacity='.75'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 html[data-ui-theme='blood-moon'] body {
-  background: #0a0a0c !important;
-  color: #e8e8ec !important;
+  background: #0b0608 !important;
+  color: #ece0dd !important;
   text-shadow: none !important;
   font-family: var(--font-body) !important;
 }
 
 html[data-ui-theme='blood-moon'] ::selection {
-  background: rgba(220, 40, 60, 0.3);
+  background: rgba(238, 88, 94, 0.35);
   color: #ffffff;
 }
 
 html[data-ui-theme='blood-moon'] ::-webkit-scrollbar-track {
-  background: #121216;
+  background: #0f080a;
 }
 
 html[data-ui-theme='blood-moon'] ::-webkit-scrollbar-thumb {
-  background: #3a3a44;
+  background: #4a252c;
 }
 
 html[data-ui-theme='blood-moon'] ::-webkit-scrollbar-thumb:hover {
-  background: #50505c;
+  background: #8a242c;
 }
 
+/* ═══ Night sky ═══ */
 html[data-ui-theme='blood-moon'] .voidcast-app {
-  background: #0a0a0c;
+  background:
+    var(--bm-moon) calc(100% + 60px) -40px / 520px 520px no-repeat,
+    radial-gradient(ellipse at 85% 0%, rgba(120, 22, 28, 0.35), transparent 60%),
+    linear-gradient(#12070a, #0b0608 70%);
 }
 
-html[data-ui-theme='blood-moon'] .voidcast-header,
-html[data-ui-theme='blood-moon'] .voidcast-input-area,
-html[data-ui-theme='blood-moon'] .voidcast-sidebar {
-  background: rgba(18, 18, 22, 0.95);
-  border-color: rgba(55, 55, 65, 0.5);
-  backdrop-filter: blur(6px);
+html[data-ui-theme='blood-moon'] :is(.voidcast-header, .voidcast-input-area, .voidcast-sidebar) {
+  background: rgba(17, 8, 11, 0.94);
+  border-color: var(--bm-line);
+  backdrop-filter: none;
+}
+
+html[data-ui-theme='blood-moon'] .voidcast-header .font-display {
+  font-family: 'Grenze Gotisch', var(--font-display);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+
+html[data-ui-theme='blood-moon'] .sidebar-header > span {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
 }
 
 html[data-ui-theme='blood-moon'] .voidcast-header::after,
-html[data-ui-theme='blood-moon'] .voidcast-input-area::before {
-  display: none;
-}
-
-html[data-ui-theme='blood-moon'] .glitch-text,
+html[data-ui-theme='blood-moon'] .voidcast-input-area::before,
 html[data-ui-theme='blood-moon'] .glitch-text::before,
 html[data-ui-theme='blood-moon'] .glitch-text::after,
 html[data-ui-theme='blood-moon'] .crt-overlay,
-html[data-ui-theme='blood-moon'] .ambient-particles {
-  animation: none !important;
-  display: none !important;
-}
-
-html[data-ui-theme='blood-moon'] .cyber-btn,
-html[data-ui-theme='blood-moon'] .cyber-input,
-html[data-ui-theme='blood-moon'] .cyber-panel,
-html[data-ui-theme='blood-moon'] .send-btn,
-html[data-ui-theme='blood-moon'] .voidcast-textarea,
-html[data-ui-theme='blood-moon'] .form-select {
-  border-color: rgba(55, 55, 65, 0.6);
-}
-
-html[data-ui-theme='blood-moon'] .cyber-btn {
-  background: rgba(220, 40, 60, 0.08);
-  color: #e8e8ec;
-}
-
-html[data-ui-theme='blood-moon'] .cyber-btn:hover {
-  background: rgba(220, 40, 60, 0.15);
-  border-color: rgba(220, 40, 60, 0.4);
-  box-shadow: none;
-}
-
+html[data-ui-theme='blood-moon'] .ambient-particles,
 html[data-ui-theme='blood-moon'] .cyber-btn::before,
 html[data-ui-theme='blood-moon'] .cyber-panel::before,
 html[data-ui-theme='blood-moon'] .corner-tl,
 html[data-ui-theme='blood-moon'] .corner-tr,
 html[data-ui-theme='blood-moon'] .corner-bl,
 html[data-ui-theme='blood-moon'] .corner-br {
-  display: none;
+  display: none !important;
 }
 
-html[data-ui-theme='blood-moon'] .voidcast-textarea,
-html[data-ui-theme='blood-moon'] .cyber-input,
-html[data-ui-theme='blood-moon'] .form-select {
-  background: rgba(10, 10, 12, 0.9);
-  color: #e8e8ec;
+html[data-ui-theme='blood-moon'] .glitch-text {
+  animation: none !important;
 }
 
-html[data-ui-theme='blood-moon'] .voidcast-textarea:focus,
-html[data-ui-theme='blood-moon'] .cyber-input:focus {
-  border-color: rgba(220, 40, 60, 0.4);
-  box-shadow: 0 0 0 2px rgba(220, 40, 60, 0.1);
+/* ═══ Scooped corners ═══ */
+html[data-ui-theme='blood-moon']
+  :is(
+    .cyber-btn,
+    .cyber-input,
+    .composer-toolbar-btn,
+    .composer-mode-trigger,
+    .composer-think-trigger,
+    .composer-send-btn,
+    .send-btn,
+    .form-select
+  ) {
+  border-radius: 5px;
+  corner-shape: scoop;
 }
 
-html[data-ui-theme='blood-moon'] textarea:focus,
-html[data-ui-theme='blood-moon'] input:focus,
-html[data-ui-theme='blood-moon'] select:focus {
-  box-shadow: 0 0 0 2px rgba(220, 40, 60, 0.15);
+html[data-ui-theme='blood-moon']
+  :is(.voidcast-textarea, .composer-mode-dropdown, .composer-think-dropdown) {
+  border-radius: 7px;
+  corner-shape: scoop;
 }
 
-html[data-ui-theme='blood-moon'] .message-user,
-html[data-ui-theme='blood-moon'] .message-assistant {
-  border-color: rgba(55, 55, 65, 0.35);
-  background: rgba(24, 24, 30, 0.92);
-  color: #d0d0da !important;
+html[data-ui-theme='blood-moon']
+  :is(.cyber-panel, .modal-content, .message-user, .message-assistant) {
+  border-radius: 12px;
+  corner-shape: scoop;
 }
 
-html[data-ui-theme='blood-moon'] .message-user code,
-html[data-ui-theme='blood-moon'] .message-assistant code {
-  background: rgba(0, 0, 0, 0.25);
-  color: #e8e8ec;
+/* ═══ Controls ═══ */
+html[data-ui-theme='blood-moon'] .cyber-btn {
+  background: #2a1016;
+  border-color: #6b2b34;
+  color: #f0dcd8;
 }
 
-html[data-ui-theme='blood-moon'] .message-user pre,
-html[data-ui-theme='blood-moon'] .message-assistant pre {
-  background: rgba(0, 0, 0, 0.2);
+html[data-ui-theme='blood-moon'] .cyber-btn:hover {
+  background: #43151d;
+  border-color: rgb(var(--color-neon-cyan));
+  color: #ffffff;
+  box-shadow: none;
+  transform: none;
 }
 
-/* Agent bubble bold: neutral warm-ivory (no accent color) */
-html[data-ui-theme='blood-moon'] .message-assistant strong {
-  color: #ececec;
+html[data-ui-theme='blood-moon'] :is(.send-btn, .composer-send-btn):not(:disabled) {
+  border-color: rgb(var(--color-neon-cyan) / 0.6);
+}
+
+html[data-ui-theme='blood-moon'] :is(.send-btn, .composer-send-btn):hover:not(:disabled) {
+  box-shadow: none;
+}
+
+html[data-ui-theme='blood-moon'] .cyber-panel {
+  background: rgba(20, 10, 13, 0.94);
+  border-color: var(--bm-line);
+  backdrop-filter: none;
+}
+
+html[data-ui-theme='blood-moon'] :is(.voidcast-textarea, .cyber-input, .form-select) {
+  background-color: rgba(11, 6, 8, 0.92);
+  border-color: var(--bm-line);
+  color: #ece0dd;
+}
+
+html[data-ui-theme='blood-moon'] :is(textarea, input, select):focus {
+  border-color: rgb(var(--color-neon-cyan) / 0.7);
+  box-shadow: 0 0 0 2px rgb(var(--color-neon-cyan) / 0.18);
 }
 
 html[data-ui-theme='blood-moon'] .option-tab.active {
-  background: rgba(220, 40, 60, 0.1);
-  border-color: rgba(220, 40, 60, 0.35);
+  background: rgba(138, 36, 44, 0.28);
+  border-color: rgb(var(--color-neon-cyan) / 0.5);
   color: #ffffff;
 }
 
-html[data-ui-theme='blood-moon'] .system-status {
-  color: rgba(220, 40, 60, 0.7);
+html[data-ui-theme='blood-moon'] .modal-content {
+  background: #140a0d;
+  border-color: #6b2b34;
 }
 
-html[data-ui-theme='blood-moon'] .tool-indicator,
-html[data-ui-theme='blood-moon'] .hover-glow-cyan:hover,
-html[data-ui-theme='blood-moon'] .hover-glow-magenta:hover,
-html[data-ui-theme='blood-moon'] .text-shadow-neon,
-html[data-ui-theme='blood-moon'] .text-shadow-glow,
-html[data-ui-theme='blood-moon'] .neon-text-cyan,
-html[data-ui-theme='blood-moon'] .neon-text-magenta,
-html[data-ui-theme='blood-moon'] .neon-text-green,
-html[data-ui-theme='blood-moon'] .chromatic-hover:hover {
+html[data-ui-theme='blood-moon'] .system-status {
+  color: rgb(var(--color-neon-cyan) / 0.85);
+}
+
+/* ═══ Messages ═══ */
+html[data-ui-theme='blood-moon'] .message-bubble {
+  padding: 1rem 1.25rem;
+}
+
+/* Double line: the border, a gap in the bubble's own color, then a hairline. */
+html[data-ui-theme='blood-moon'] .message-assistant {
+  --bm-fill: #170b0f;
+  background: var(--bm-fill);
+  border-color: #6b2b34;
+  color: #dccfcd !important;
+  box-shadow:
+    inset 0 0 0 3px var(--bm-fill),
+    inset 0 0 0 4px #3a1a20;
+}
+
+html[data-ui-theme='blood-moon'] .message-user {
+  --bm-fill: #35111a;
+  background: var(--bm-fill);
+  border-color: #8f6a3c;
+  color: #f3e6e1 !important;
+  box-shadow:
+    inset 0 0 0 3px var(--bm-fill),
+    inset 0 0 0 4px #5d3429;
+}
+
+html[data-ui-theme='blood-moon'] .message-container.user .message-role {
+  color: rgb(var(--color-neon-yellow)) !important;
+}
+
+html[data-ui-theme='blood-moon'] .message-user-actions {
+  right: 1.25rem;
+  top: 0.75rem;
+}
+
+html[data-ui-theme='blood-moon'] .message-bubble .break-words :is(h1, h2, h3) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #f7e9e3 !important;
+}
+
+html[data-ui-theme='blood-moon'] .message-bubble .break-words h1 {
+  font-size: 1.65rem;
+}
+
+html[data-ui-theme='blood-moon'] .message-bubble .break-words h2 {
+  font-size: 1.45rem;
+}
+
+html[data-ui-theme='blood-moon'] .message-bubble .break-words h3 {
+  font-size: 1.25rem;
+}
+
+html[data-ui-theme='blood-moon'] .message-assistant strong {
+  color: #fbf1ec;
+}
+
+html[data-ui-theme='blood-moon'] .message-bubble .break-words blockquote {
+  border-left-color: rgb(var(--color-neon-yellow) / 0.7);
+  background: rgb(var(--color-neon-yellow) / 0.06);
+}
+
+html[data-ui-theme='blood-moon'] :is(.message-user, .message-assistant) code {
+  background: rgba(0, 0, 0, 0.35);
+  color: #f0dcd8;
+}
+
+html[data-ui-theme='blood-moon'] :is(.message-user, .message-assistant) pre {
+  background: #0d0608;
+  border-color: var(--bm-line);
+}
+
+/* ═══ Empty state ═══ */
+html[data-ui-theme='blood-moon'] .chat-empty-state :is(h2, h3),
+html[data-ui-theme='blood-moon'] .empty-state-text {
+  font-family: var(--font-display);
+}
+
+/* ═══ No glow ═══ */
+html[data-ui-theme='blood-moon']
+  :is(
+    .tool-indicator,
+    .hover-glow-cyan:hover,
+    .hover-glow-magenta:hover,
+    .text-shadow-neon,
+    .text-shadow-glow,
+    .neon-text-cyan,
+    .neon-text-magenta,
+    .neon-text-green,
+    .chromatic-hover:hover
+  ) {
   text-shadow: none !important;
 }
 
-html[data-ui-theme='blood-moon'] .gradient-text,
-html[data-ui-theme='blood-moon'] .gradient-text-green {
+html[data-ui-theme='blood-moon'] :is(.gradient-text, .gradient-text-green) {
   background: none;
   -webkit-background-clip: initial;
   -webkit-text-fill-color: initial;
   background-clip: initial;
-  color: #e8e8ec;
-}
-
-html[data-ui-theme='blood-moon'] .bg-void-mid\/70 {
-  background-color: rgba(28, 28, 34, 0.7) !important;
-}
-
-html[data-ui-theme='blood-moon'] .bg-void-dark\/80 {
-  background-color: rgba(18, 18, 22, 0.8) !important;
-}
-
-html[data-ui-theme='blood-moon'] .border-void-muted\/50 {
-  border-color: rgba(55, 55, 65, 0.5) !important;
-}
-
-html[data-ui-theme='blood-moon'] .border-neon-cyan\/20 {
-  border-color: rgba(220, 40, 60, 0.2) !important;
+  color: #f7e9e3;
 }

@@ -135,7 +135,7 @@ html[data-ui-theme='obsidian'] .corner-br {
 html[data-ui-theme='obsidian'] .voidcast-textarea,
 html[data-ui-theme='obsidian'] .cyber-input,
 html[data-ui-theme='obsidian'] .form-select {
-  background: rgba(13, 13, 16, 0.9);
+  background-color: rgba(13, 13, 16, 0.9);
   color: #d4d4dc;
 }
 

@@ -153,6 +153,16 @@ html[data-ui-theme='terminal'] .message-meta {
   display: none !important;
 }
 
+/* A one-line message is only as tall as its text, so EDIT has to fit in it. */
+html[data-ui-theme='terminal'] .message-user-actions {
+  top: 0;
+  right: 0;
+}
+
+html[data-ui-theme='terminal'] .message-user-actions button {
+  padding-block: 0;
+}
+
 /* User message = one line prefixed with >  */
 html[data-ui-theme='terminal'] .message-user,
 html[data-ui-theme='terminal'] .message-assistant {
@@ -212,7 +222,7 @@ html[data-ui-theme='terminal'] .message-assistant ul,
 html[data-ui-theme='terminal'] .message-user ol,
 html[data-ui-theme='terminal'] .message-assistant ol {
   padding-left: 20px;
-  margin: 2px 0;
+  margin: 0.5em 0;
 }
 
 /* Only the first paragraph follows the prompt sign; later ones start their own line. */
@@ -235,6 +245,14 @@ html[data-ui-theme='terminal'] :is(.message-user, .message-assistant) ol > li.mi
 
 html[data-ui-theme='terminal'] :is(.message-user, .message-assistant) li > span.min-w-0 {
   display: block;
+}
+
+html[data-ui-theme='terminal'] .message-assistant :is(h1, h2, h3) {
+  margin: 0.8em 0 0.4em;
+}
+
+html[data-ui-theme='terminal'] .message-assistant :is(blockquote, details) {
+  margin: 0.6em 0;
 }
 
 /* ═══ Thinking details block ═══ */
@@ -384,7 +402,7 @@ html[data-ui-theme='terminal'] .corner-br {
 
 html[data-ui-theme='terminal'] .cyber-input,
 html[data-ui-theme='terminal'] .form-select {
-  background: rgb(var(--color-void-black));
+  background-color: rgb(var(--color-void-black));
   color: rgb(var(--color-void-text));
   font-family: var(--font-mono);
 }

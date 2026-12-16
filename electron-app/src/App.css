@@ -284,12 +284,22 @@ html[data-win-chrome] .voidcast-header [role='button'] {
 }
 
 .message-meta {
-  @apply flex items-center gap-2 mt-1 px-1;
+  @apply mb-1.5 flex items-center gap-2;
   @apply text-xs font-mono text-void-dim;
 }
 
 .message-role {
   @apply uppercase tracking-wider;
+}
+
+/* Shown on hover, so it floats on the role line instead of reserving an empty row. */
+.message-user-actions {
+  @apply absolute right-3 top-2 opacity-0 transition-opacity;
+  @apply group-hover:opacity-100 focus-within:opacity-100;
+}
+
+.message-user-actions button {
+  @apply bg-void-dark;
 }
 
 /* Input area */
@@ -356,16 +366,8 @@ html[data-win-chrome] .voidcast-header [role='button'] {
   @apply h-7 min-w-[1.75rem] px-1.5;
   @apply border border-void-muted bg-void-black/80;
   @apply font-mono text-[10px] transition-colors disabled:opacity-40;
-  clip-path: polygon(
-    0 4px,
-    4px 0,
-    calc(100% - 4px) 0,
-    100% 4px,
-    100% calc(100% - 4px),
-    calc(100% - 4px) 100%,
-    4px 100%,
-    0 calc(100% - 4px)
-  );
+  border-radius: 4px;
+  corner-shape: bevel;
 }
 
 .composer-mode-menu {
@@ -377,16 +379,8 @@ html[data-win-chrome] .voidcast-header [role='button'] {
   @apply h-7 px-2;
   @apply border border-void-muted bg-void-black/80;
   @apply font-mono text-[10px] uppercase tracking-wide transition-colors disabled:opacity-40;
-  clip-path: polygon(
-    0 4px,
-    4px 0,
-    calc(100% - 4px) 0,
-    100% 4px,
-    100% calc(100% - 4px),
-    calc(100% - 4px) 100%,
-    4px 100%,
-    0 calc(100% - 4px)
-  );
+  border-radius: 4px;
+  corner-shape: bevel;
 }
 
 .composer-mode-trigger--agent {
@@ -424,16 +418,9 @@ html[data-win-chrome] .voidcast-header [role='button'] {
 .composer-mode-dropdown {
   @apply absolute bottom-full left-0 z-50 mb-1.5 min-w-[9.5rem];
   @apply border border-void-muted/80 bg-void-black/95 py-1 shadow-lg backdrop-blur-sm;
-  clip-path: polygon(
-    0 6px,
-    6px 0,
-    calc(100% - 6px) 0,
-    100% 6px,
-    100% calc(100% - 6px),
-    calc(100% - 6px) 100%,
-    6px 100%,
-    0 calc(100% - 6px)
-  );
+  border-radius: 6px;
+  corner-shape: bevel;
+  overflow: hidden;
 }
 
 .composer-mode-option {
@@ -464,7 +451,9 @@ html[data-win-chrome] .voidcast-header [role='button'] {
 
 .composer-think-trigger {
   @apply shrink-0 inline-flex items-center justify-center gap-1;
-  @apply rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-wide;
+  @apply h-7 border px-2 font-mono text-[10px] uppercase tracking-wide;
+  border-radius: 4px;
+  corner-shape: bevel;
   @apply border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan transition-colors;
   @apply hover:border-neon-cyan hover:bg-neon-cyan/15 disabled:opacity-40;
 }
@@ -476,16 +465,9 @@ html[data-win-chrome] .voidcast-header [role='button'] {
 .composer-think-dropdown {
   @apply absolute bottom-full left-0 z-50 mb-1.5 min-w-[9.5rem];
   @apply border border-void-muted/80 bg-void-black/95 py-1 shadow-lg backdrop-blur-sm;
-  clip-path: polygon(
-    0 6px,
-    6px 0,
-    calc(100% - 6px) 0,
-    100% 6px,
-    100% calc(100% - 6px),
-    calc(100% - 6px) 100%,
-    6px 100%,
-    0 calc(100% - 6px)
-  );
+  border-radius: 6px;
+  corner-shape: bevel;
+  overflow: hidden;
 }
 
 .composer-think-option {
@@ -643,16 +625,8 @@ html[data-win-chrome] .voidcast-header [role='button'] {
   @apply ml-auto h-7 w-7 shrink-0 flex items-center justify-center;
   @apply bg-void-mid border border-neon-cyan/30 text-neon-cyan;
   @apply transition-all duration-200 disabled:opacity-30;
-  clip-path: polygon(
-    0 3px,
-    3px 0,
-    calc(100% - 3px) 0,
-    100% 3px,
-    100% calc(100% - 3px),
-    calc(100% - 3px) 100%,
-    3px 100%,
-    0 calc(100% - 3px)
-  );
+  border-radius: 3px;
+  corner-shape: bevel;
 }
 
 .composer-send-group {
@@ -1061,16 +1035,8 @@ html[data-win-chrome] .voidcast-header [role='button'] {
   @apply text-void-white placeholder:text-void-dim;
   @apply font-body text-[15px] leading-[1.65] resize-none;
   @apply transition-all duration-200;
-  clip-path: polygon(
-    0 6px,
-    6px 0,
-    calc(100% - 6px) 0,
-    100% 6px,
-    100% calc(100% - 6px),
-    calc(100% - 6px) 100%,
-    6px 100%,
-    0 calc(100% - 6px)
-  );
+  border-radius: 6px;
+  corner-shape: bevel;
 }
 
 .voidcast-textarea:focus {
@@ -1087,16 +1053,8 @@ html[data-win-chrome] .voidcast-header [role='button'] {
   @apply bg-void-mid border border-neon-cyan/30;
   @apply text-neon-cyan;
   @apply transition-all duration-200;
-  clip-path: polygon(
-    0 4px,
-    4px 0,
-    calc(100% - 4px) 0,
-    100% 4px,
-    100% calc(100% - 4px),
-    calc(100% - 4px) 100%,
-    4px 100%,
-    0 calc(100% - 4px)
-  );
+  border-radius: 4px;
+  corner-shape: bevel;
 }
 
 .send-btn:hover:not(:disabled) {
@@ -1694,22 +1652,17 @@ html[data-win-chrome] .voidcast-header [role='button'] {
   @apply relative w-full max-w-lg mx-4;
   @apply bg-void-dark border border-void-muted;
   @apply p-6;
-  clip-path: polygon(
-    0 12px,
-    12px 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    12px 100%,
-    0 calc(100% - 12px)
-  );
+  border-radius: 12px;
+  corner-shape: bevel;
+  isolation: isolate;
 }
 
 .modal-content::before {
   content: '';
   @apply absolute inset-0 -z-10;
   background: linear-gradient(135deg, rgb(var(--color-neon-cyan) / 0.1) 0%, transparent 50%);
+  border-radius: inherit;
+  corner-shape: inherit;
 }
 
 /* Loading skeleton */

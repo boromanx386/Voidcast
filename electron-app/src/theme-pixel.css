@@ -455,7 +455,7 @@ html[data-ui-theme='pixel'] .coding-btn {
 
 /* ═══ Inputs ═══ */
 html[data-ui-theme='pixel'] :is(.voidcast-textarea, .cyber-input, .form-input, .form-select) {
-  background: #0f0f12;
+  background-color: #0f0f12;
   border-color: #2c2c35;
   color: #e7e7ea;
 }
@@ -583,6 +583,13 @@ html[data-ui-theme='pixel'] .message-bubble .message-meta::after {
 
 html[data-ui-theme='pixel'] .message-user .message-meta::after {
   transform: scaleX(-1);
+}
+
+/* The plate holds the top edge, so EDIT sits on the bottom one, beside the tail. */
+html[data-ui-theme='pixel'] .message-user-actions {
+  top: auto;
+  right: 48px;
+  bottom: -14px;
 }
 
 /* The rule above the action row. */

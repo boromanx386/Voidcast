@@ -146,6 +146,7 @@ html[data-ui-theme='light'] .voidcast-textarea,
 html[data-ui-theme='light'] .form-select {
   clip-path: none;
   border-radius: 0.55rem;
+  corner-shape: round;
 }
 
 html[data-ui-theme='light'] .cyber-btn {
@@ -175,7 +176,7 @@ html[data-ui-theme='light'] .corner-br {
 html[data-ui-theme='light'] .voidcast-textarea,
 html[data-ui-theme='light'] .cyber-input,
 html[data-ui-theme='light'] .form-select {
-  background: rgba(250, 247, 242, 0.96);
+  background-color: rgba(250, 247, 242, 0.96);
   border-color: rgba(186, 176, 162, 0.8);
 }
 
