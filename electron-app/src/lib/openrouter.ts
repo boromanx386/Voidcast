@@ -443,6 +443,28 @@ export function stripReasoningItems(messages: OpenRouterMessage[]): OpenRouterMe
   })
 }
 
+/**
+ * NVIDIA's hosted API refuses assistant / tool messages with keys outside the OpenAI schema,
+ * and reports it as 422 "input rejected by content safety screening". So no `name` on tool
+ * results, and reasoning goes back as `reasoning_content`, the key NVIDIA knows.
+ */
+export function sanitizeMessagesForNvidia(messages: OpenRouterMessage[]): OpenRouterMessage[] {
+  return messages.map((m) => {
+    if (m.role === 'tool') {
+      return { role: 'tool', tool_call_id: m.tool_call_id, content: m.content }
+    }
+    if (m.role !== 'assistant') return m
+    const toolCalls = 'tool_calls' in m ? m.tool_calls : undefined
+    const reasoning = 'reasoning' in m ? m.reasoning?.trim() : ''
+    return {
+      role: 'assistant',
+      content: m.content,
+      ...(toolCalls?.length ? { tool_calls: toolCalls } : {}),
+      ...(reasoning ? { reasoning_content: reasoning } : {}),
+    } as OpenRouterMessage
+  })
+}
+
 function apiLabelForBaseUrl(baseUrl: string): string {
   if (isDeepSeekApi(baseUrl)) return 'DeepSeek'
   if (hasHost(baseUrl, 'integrate.api.nvidia.com') || baseUrl.includes('/api/nvidia'))
@@ -1207,7 +1229,9 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
     for (let attempt = 0; attempt < MAX_RETRIES_PER_MODEL; attempt++) {
       const messages = isOpenCodeGo
         ? sanitizeMessagesForOpenCodeGo(options.messages)
-        : stripReasoningItems(options.messages)
+        : apiLabel === 'NVIDIA'
+          ? sanitizeMessagesForNvidia(options.messages)
+          : stripReasoningItems(options.messages)
       const body: Record<string, unknown> = {
         model,
         messages,
