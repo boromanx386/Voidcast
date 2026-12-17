@@ -1,4 +1,4 @@
-export type CloudLlmPreset = { id: string; label: string }
+export type CloudLlmPreset = { id: string; label: string; contextTokens?: number }
 
 /** Curated OpenRouter chat models (verified against GET /api/v1/models). */
 export const OPENROUTER_LLM_PRESET_MODELS: CloudLlmPreset[] = [
@@ -85,14 +85,34 @@ export const DEEPSEEK_LLM_PRESET_MODELS: CloudLlmPreset[] = [
 
 /** Curated NVIDIA NIM chat models (integrate.api.nvidia.com/v1/models). */
 export const NVIDIA_LLM_PRESET_MODELS: CloudLlmPreset[] = [
-  { id: 'nvidia/nemotron-3-ultra-550b-a55b', label: 'Nemotron 3 Ultra 550B' },
-  { id: 'google/gemma-4-31b-it', label: 'Gemma 4 31B IT' },
-  { id: 'meta/muse-glimmer-30b', label: 'Muse Glimmer 30B' },
-  { id: 'poolside/laguna-xs-2.1', label: 'Laguna XS 2.1' },
-  { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash' },
-  { id: 'stepfun-ai/step-5-preview', label: 'Step 5 Preview' },
-  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'Nemotron 3.5 Super VL 120B A12B' },
-  { id: 'moonshotai/kimi-k3.1-pro', label: 'Kimi K3.1 Pro' },
+  {
+    id: 'nvidia/nemotron-3-ultra-550b-a55b',
+    label: 'Nemotron 3 Ultra 550B',
+    contextTokens: 1_000_000,
+  },
+  {
+    id: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    label: 'Nemotron 3.5 Super VL 120B A12B',
+    contextTokens: 1_048_576,
+  },
+  {
+    id: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    label: 'Nemotron 3.5 Lightning 30B',
+    contextTokens: 262_144,
+  },
+  {
+    id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+    label: 'Nemotron 3 Nano Omni 30B',
+    contextTokens: 256_000,
+  },
+  { id: 'qwen/qwen4-35b-a3b', label: 'Qwen4 35B A3B', contextTokens: 1_048_576 },
+  { id: 'moonshotai/kimi-k3.1-pro', label: 'Kimi K3.1 Pro', contextTokens: 1_048_576 },
+  { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash', contextTokens: 1_000_000 },
+  { id: 'stepfun-ai/step-5-preview', label: 'Step 5 Preview', contextTokens: 1_048_576 },
+  { id: 'minimaxai/minimax-m3.1-flash', label: 'MiniMax M3.1 Flash', contextTokens: 262_144 },
+  { id: 'thinkingmachines/inkling-2-small', label: 'Inkling 2 Small', contextTokens: 1_048_576 },
+  { id: 'thinkingmachines/inkling-2-mini', label: 'Inkling 2 Mini', contextTokens: 1_048_576 },
+  { id: 'poolside/laguna-xs-2.1', label: 'Laguna XS 2.1', contextTokens: 262_144 },
 ]
 
 /**
@@ -235,10 +255,10 @@ const DEEPSEEK_MODEL_ALIASES: Record<string, string> = {
 }
 
 const NVIDIA_MODEL_ALIASES: Record<string, string> = {
-  'z-ai/glm5': 'z-ai/glm-5.2',
-  'z-ai/glm4.7': 'z-ai/glm-5.2',
-  'z-ai/glm-4.7': 'z-ai/glm-5.2',
-  'stepfun-ai/step-3.5-flash': 'stepfun-ai/step-3.7-flash',
+  'z-ai/glm5': 'z-ai/glm-5.3-flash',
+  'z-ai/glm4.7': 'z-ai/glm-5.3-flash',
+  'z-ai/glm-4.7': 'z-ai/glm-5.3-flash',
+  'stepfun-ai/step-3.5-flash': 'stepfun-ai/step-5-preview',
 }
 
 export function normalizeOpenRouterModelId(model: string): string {

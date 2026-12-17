@@ -20,6 +20,7 @@ All notable changes to this project will be documented in this file.
 - **Tidier chat in every theme**: cut corners keep their outline, and your messages no longer reserve an empty row for EDIT.
 - **Deepgram Flux TTS is no longer free**: OpenRouter dropped the free version, so the preset now uses the paid model.
 - **MAI-Voice-2 replaced by 2.1**: OpenRouter removes the old model on December 31; saved settings switch automatically.
+- **NVIDIA model list refreshed**: adds Qwen4 35B, MiniMax M3.1 Flash, Inkling 2 and two more Nemotrons; drops Gemma 4 31B and Muse Glimmer, which NVIDIA no longer lists.
 
 ### Fixed
 
