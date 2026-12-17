@@ -1,3 +1,4 @@
+import { formatUsd } from '@/lib/openrouterCost'
 import type { RefObject } from 'react'
 import { ChatMarkdown } from '@/components/ChatMarkdown'
 import { ChatAudioPlayer } from '@/components/chat/ChatAudioPlayer'
@@ -721,7 +722,15 @@ export function ChatMessage({ message: m, index, render, app }: Props) {
 
         {/* Per-turn duration: live while the turn runs, frozen once it ends. */}
         {m.role === 'assistant' && m.turnStartedAt != null ? (
-          <div className="mt-2 flex justify-end">
+          <div className="mt-2 flex justify-end gap-3">
+            {m.turnCostUsd ? (
+              <span
+                className="turn-timer"
+                title="What the main model cost this turn, all rounds together. Sub-agents and generated media are not included."
+              >
+                {formatUsd(m.turnCostUsd)}
+              </span>
+            ) : null}
             <TurnTimer
               startedAt={m.turnStartedAt}
               endedAt={m.turnEndedAt}

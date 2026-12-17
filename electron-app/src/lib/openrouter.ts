@@ -1,3 +1,4 @@
+import { openRouterCost, type OpenRouterCostFields } from '@/lib/openrouterCost'
 import type {
   OllamaApiMessage,
   OllamaChatUsage,
@@ -89,7 +90,7 @@ export type OpenRouterUsage = {
   prompt_cache_miss_tokens?: number
   /** OpenRouter-reported USD saved by cache hits for this request. */
   cache_discount?: number
-}
+} & OpenRouterCostFields
 
 export type StreamOpenRouterChatParams = {
   baseUrl: string
@@ -321,6 +322,15 @@ export function mapOpenRouterUsageToOllama(
     cached_prompt_tokens: typeof cached === 'number' ? cached : undefined,
     eval_count: typeof completion === 'number' ? completion : undefined,
   }
+}
+
+/** Only for OpenRouter itself: another host's `cost` field may not be a price in USD. */
+function withOpenRouterCost(
+  mapped: OllamaChatUsage | undefined,
+  raw: OpenRouterUsage | undefined,
+): OllamaChatUsage | undefined {
+  const costUsd = openRouterCost(raw)
+  return costUsd === undefined ? mapped : { ...mapped, cost_usd: costUsd }
 }
 
 /** Exact hostname match; a substring test would also accept e.g. `evil.com/?api.openai.com`. */
@@ -1474,6 +1484,9 @@ async function streamOpenRouterChatInner(options: StreamOpenRouterChatParams): P
     content: full,
     reasoning: fullReasoning,
     tool_calls: toolCalls.filter((t) => Boolean(t.function?.name)),
-    usage: logPromptCache(mapOpenRouterUsageToOllama(usage), options.messages),
+    usage: withOpenRouterCost(
+      logPromptCache(mapOpenRouterUsageToOllama(usage), options.messages),
+      apiLabel === 'OpenRouter' ? usage : undefined,
+    ),
   }
 }

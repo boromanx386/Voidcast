@@ -217,6 +217,8 @@ export type SharedToolLoopParams<TMessage, TProviderToolCall> = {
    * replay in later turns. Copy what you keep: the loop goes on mutating this array.
    */
   onTranscript?: (messages: readonly TMessage[], initialLength: number) => void
+  /** USD spent so far this turn, after each priced round; a stopped turn keeps the last value. */
+  onTurnCost?: (costUsd: number) => void
   /**
    * A recalled image that still carries pixels at the end of the turn: replace
    * it with its digest version in the stored replay, so the next turn starts
@@ -348,6 +350,10 @@ export async function runSharedToolLoop<
     turnTotals.promptTokens += usage.prompt_eval_count ?? 0
     turnTotals.completionTokens += usage.eval_count ?? 0
     turnTotals.cachedPromptTokens += usage.cached_prompt_tokens ?? 0
+    if (usage.cost_usd !== undefined) {
+      turnTotals.costUsd = (turnTotals.costUsd ?? 0) + usage.cost_usd
+      params.onTurnCost?.(turnTotals.costUsd)
+    }
   }
   const finalUsage = (): OllamaChatUsage | undefined =>
     lastUsage ? { ...lastUsage, turnTotals: { ...turnTotals } } : undefined

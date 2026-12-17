@@ -149,6 +149,10 @@ Composer cycles Agent → Ask → Plan → Team (`Shift+Tab` or mode chip).
 
 - `ChatToolResultBanner` shows one-shot results (e.g. `PDF_EXPORT_RESULT`) with DISMISS; `ChatErrorBanner` shows agent/tool errors.
 
+## Turn Footer
+
+- **Turn footer**: each reply shows how long its turn took (`TurnTimer`) and, on OpenRouter, what it cost (`turnCostUsd`): `usage.cost` summed over the main model's rounds, updated as rounds finish. Sub-agents and generated media are not included; providers that report no price show none.
+
 ## TTS Auto-Voice & STT Input
 
 - **TTS**: `useTtsPlayback` reads replies when `autoVoice` on; `ttsProvider` (`none` disables speech output entirely, `local` OmniVoice HTTP, `runware-xai`, `openrouter-tts`), `voiceMode` (`design`/`clone`), `voiceInstruct`, `cloneRefText`, `ttsSpeed`, `ttsNumStep`, `ttsDurationSec`, `ttsChunkMaxChars`, `runwareXaiVoice`, `runwareTtsModel`, `runwareTtsSpeed`. A read/speaker icon per assistant message triggers `onRead`/`abortTts`; with `ttsProvider === 'none'` it is not rendered at all.

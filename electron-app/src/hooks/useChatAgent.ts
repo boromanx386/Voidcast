@@ -1137,6 +1137,9 @@ export function useChatAgent(deps: UseChatAgentDeps) {
                 JSON.stringify(messages.slice(sentTranscriptStart)),
               ) as unknown[]
             },
+            onTurnCost: (turnCostUsd: number) => {
+              setMsgs((prev) => prev.map((m) => (m.id === asstId ? { ...m, turnCostUsd } : m)))
+            },
             onRecalledImageDigest: (index: number, message: unknown) => {
               const at = index - sentTranscriptStart
               if (sentTranscript && at >= 0 && at < sentTranscript.length) {
@@ -1500,6 +1503,10 @@ export function useChatAgent(deps: UseChatAgentDeps) {
               })
           replyText = out.content
           usage = out.usage
+          const turnCostUsd = out.usage?.cost_usd
+          if (turnCostUsd !== undefined) {
+            setMsgs((prev) => prev.map((m) => (m.id === asstId ? { ...m, turnCostUsd } : m)))
+          }
         }
 
         if (!isRunActive()) {

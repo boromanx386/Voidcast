@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file.
 - **Fish Audio S3 Pro (free)** is now in the OpenRouter TTS models.
 - **More Fish Audio voices**: 12 named voices to pick from, the same on OpenRouter and Runware.
 - **Lyria 4** is now in the OpenRouter music models ($0.10 per song).
+- **Cost of each reply**: with OpenRouter, the price of the whole turn is shown next to its duration. Sub-agents and generated media are not included.
 
 ### Changed
 

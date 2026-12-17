@@ -243,6 +243,7 @@ export async function runOpenRouterChatWithTools(
     onEscalateToPlan: params.onEscalateToPlan,
     onDebugEvent: params.onDebugEvent,
     onTranscript: params.onTranscript,
+    onTurnCost: params.onTurnCost,
     onRecalledImageDigest: params.onRecalledImageDigest,
   })
 }

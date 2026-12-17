@@ -222,6 +222,8 @@ export type TurnUsageTotals = {
    * last round, whose tool results do not carry over.
    */
   firstRoundPromptTokens?: number
+  /** USD summed over the rounds whose provider reported a price (OpenRouter); absent otherwise. */
+  costUsd?: number
 }
 
 /** Usage counters from Ollama chat response chunks/final object. */
@@ -236,6 +238,8 @@ export type OllamaChatUsage = {
    */
   cached_prompt_tokens?: number
   eval_count?: number
+  /** USD charged for this request, when the provider reports it (OpenRouter). */
+  cost_usd?: number
   total_duration?: number
   load_duration?: number
   prompt_eval_duration?: number

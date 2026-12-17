@@ -1,8 +1,8 @@
+import { openRouterCost } from '../src/lib/openrouterCost'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   invokeOpenRouterEditImage,
   invokeOpenRouterGenerateImage,
-  openRouterImageCost,
 } from '../src/lib/openrouterImage'
 import { parseRunwareImageToolMeta } from '../src/lib/runwareMessageMeta'
 
@@ -26,26 +26,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('openRouterImageCost', () => {
+describe('openRouterCost', () => {
   test('reads usage.cost', () => {
-    expect(openRouterImageCost({ cost: 0.04 })).toBe(0.04)
-    expect(openRouterImageCost({ cost: 0 })).toBe(0)
+    expect(openRouterCost({ cost: 0.04 })).toBe(0.04)
+    expect(openRouterCost({ cost: 0 })).toBe(0)
   })
 
   test('adds the provider price only for a bring-your-own-key request', () => {
     const details = { upstream_inference_cost: 0.03 }
-    expect(openRouterImageCost({ cost: 0.01, is_byok: true, cost_details: details })).toBeCloseTo(
-      0.04,
-    )
-    expect(openRouterImageCost({ cost: 0.01, is_byok: false, cost_details: details })).toBe(0.01)
-    expect(openRouterImageCost({ cost: 0.01, is_byok: true })).toBe(0.01)
+    expect(openRouterCost({ cost: 0.01, is_byok: true, cost_details: details })).toBeCloseTo(0.04)
+    expect(openRouterCost({ cost: 0.01, is_byok: false, cost_details: details })).toBe(0.01)
+    expect(openRouterCost({ cost: 0.01, is_byok: true })).toBe(0.01)
   })
 
   test('reports nothing when there is no usable cost', () => {
-    expect(openRouterImageCost(undefined)).toBeUndefined()
-    expect(openRouterImageCost({})).toBeUndefined()
-    expect(openRouterImageCost({ cost: '0.04' })).toBeUndefined()
-    expect(openRouterImageCost({ cost: -1 })).toBeUndefined()
+    expect(openRouterCost(undefined)).toBeUndefined()
+    expect(openRouterCost({})).toBeUndefined()
+    expect(openRouterCost({ cost: '0.04' })).toBeUndefined()
+    expect(openRouterCost({ cost: -1 })).toBeUndefined()
   })
 })
 

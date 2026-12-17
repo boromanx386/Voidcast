@@ -131,6 +131,8 @@ export type UiMessage = {
   turnStartedAt?: number
   /** Assistant only: epoch ms when this turn ended (stamped in the run's finally block). */
   turnEndedAt?: number
+  /** Assistant only: USD the turn's main-model rounds cost, when the provider reports it. */
+  turnCostUsd?: number
   /**
    * Assistant only: streamed model reasoning (Ollama `thinking` / OpenRouter `reasoning`).
    * Shown above the main reply when non-empty.
