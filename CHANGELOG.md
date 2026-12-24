@@ -25,6 +25,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **"Sign in with Google" works in the browser**: sign-in popups stay linked to the page that opened them, and Google uses its popup instead of Chrome's account chooser, which Electron lacks.
+- **Composer keeps its cursor while the agent uses the page in your WEB panel**: the agent's clicks and typing no longer pull focus away from what you are writing.
 - **Composer keeps its cursor while another chat uses the browser**: a browser page not shown in your WEB panel could take keyboard focus while you were typing. It now hands it back.
 - **Numbered lists show their numbers**: replies used to draw them as bullets. The Terminal theme also no longer runs list items together on one line.
 - **NVIDIA and tools**: after a tool call, some models failed with "input rejected by content safety screening" because of extra message fields. Voidcast no longer sends them.

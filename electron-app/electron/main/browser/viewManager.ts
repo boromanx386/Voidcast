@@ -379,6 +379,23 @@ function isPainted(page: BrowserPage): boolean {
   )
 }
 
+/** Grace after an agent action: a page often focuses an input a moment after a click. */
+const AGENT_FOCUS_GRACE_MS = 1500
+let agentActing = false
+/** The app UI (composer) had keyboard focus when the current or last agent action began. */
+let appFocusHeld = false
+let appFocusHeldUntil = 0
+
+function appUiFocused(win: BrowserWindow | null): boolean {
+  const w = ownerWindow ?? win
+  if (!w || w.isDestroyed() || !w.isFocused()) return false
+  return w.webContents.isFocused()
+}
+
+function agentHoldsAppFocus(): boolean {
+  return appFocusHeld && (agentActing || Date.now() < appFocusHeldUntil)
+}
+
 /**
  * A page the user cannot see must not keep keyboard focus. When the agent of a background
  * chat types into its page (DOM.focus before Input.insertText), or a page focuses itself
@@ -387,7 +404,10 @@ function isPainted(page: BrowserPage): boolean {
  */
 function reclaimFocusFrom(page: BrowserPage): void {
   const win = ownerWindow
-  if (!win || win.isDestroyed() || isPainted(page)) return
+  if (!win || win.isDestroyed()) return
+  // A painted page may keep focus the user gave it, but not focus the agent's click or
+  // typing took from the composer.
+  if (isPainted(page) && !agentHoldsAppFocus()) return
   if (page.view.webContents.isDestroyed() || !page.view.webContents.isFocused()) return
   // Focusing contents of a window that is not in front can raise it on Windows. The
   // window's 'focus' hook runs this again once the user comes back.
@@ -1052,26 +1072,23 @@ export async function answerBrowserAuth(input: {
   })
 }
 
-async function newPageInWindow(
-  win: BrowserWindow,
-  url?: string,
-  key: string = currentKey,
-  epoch = bucket(key).epoch,
-  popup = false,
-): Promise<BrowserPage> {
-  const st = bucket(key)
-  // Hardening must be in place before the first page in this partition loads.
-  hardenSession(key)
-  const id = `p${pageSeq++}`
-  const view = new WebContentsView({
-    webPreferences: {
-      partition: partitionName(key),
-      contextIsolation: true,
-      nodeIntegration: false,
-      backgroundThrottling: false,
-    },
-  })
-  const wcId = view.webContents.id
+/**
+ * Creates a parked, hidden view with its popup and sign-in handlers wired. Synchronous so a
+ * popup's guest gets its handlers before its first navigation starts. `guest` is the
+ * webContents Chromium created for window.open; it already carries the opener's session and
+ * preferences.
+ */
+function buildView(win: BrowserWindow, key: string, guest?: Electron.WebContents): WebContentsView {
+  const view = guest
+    ? new WebContentsView({ webContents: guest })
+    : new WebContentsView({
+        webPreferences: {
+          partition: partitionName(key),
+          contextIsolation: true,
+          nodeIntegration: false,
+          backgroundThrottling: false,
+        },
+      })
   win.contentView.addChildView(view)
   view.setBounds(parkedRect())
   if (typeof view.setVisible === 'function') view.setVisible(false)
@@ -1086,13 +1103,61 @@ async function newPageInWindow(
       st.lastPermission = `popup to ${hostOf(target)} blocked — more than ${POPUP_BURST} in ${POPUP_WINDOW_MS / 1000}s`
       return { action: 'deny' }
     }
-    void openPopup(target, key).catch((e) => {
-      st.lastError = e instanceof Error ? e.message : String(e)
-    })
-    return { action: 'deny' }
+    const mine = pages.filter((p) => p.key === key)
+    if (mine.length >= MAX_PAGES && !popupToEvict(mine, st.activeId)) {
+      st.lastPermission = `popup to ${hostOf(target)} blocked — ${MAX_PAGES} pages are open; close one first`
+      return { action: 'deny' }
+    }
+    const owner = ownerWindow
+    if (!owner || owner.isDestroyed() || shuttingDown) return { action: 'deny' }
+    // A real child window, not a fresh tab: "Sign in with Google" and other OAuth popups
+    // need window.open() to return a handle and the popup to keep window.opener, or the
+    // site treats the popup as blocked and never gets the result back.
+    return {
+      action: 'allow',
+      createWindow: (options) => {
+        const child = (options as { webContents?: Electron.WebContents }).webContents
+        const childView = buildView(owner, key, child)
+        void openPopup(childView, target, key).catch((e) => {
+          st.lastError = e instanceof Error ? e.message : String(e)
+        })
+        return childView.webContents
+      },
+    }
   })
   // HTTP Basic/Digest: answered silently from the encrypted store, or held for the user.
-  wireLogin(view, wcId)
+  wireLogin(view, view.webContents.id)
+  return view
+}
+
+/** Resolves once a popup's guest has committed its first navigation (or failed it). */
+function firstNavigation(wc: Electron.WebContents): Promise<void> {
+  if (wc.getURL()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = (): void => {
+      wc.off('did-navigate', done)
+      wc.off('did-fail-load', done)
+      resolve()
+    }
+    wc.on('did-navigate', done)
+    wc.on('did-fail-load', done)
+  })
+}
+
+async function newPageInWindow(
+  win: BrowserWindow,
+  url?: string,
+  key: string = currentKey,
+  epoch = bucket(key).epoch,
+  popup = false,
+  prebuilt?: WebContentsView,
+): Promise<BrowserPage> {
+  const st = bucket(key)
+  // Hardening must be in place before the first page in this partition loads.
+  hardenSession(key)
+  const id = `p${pageSeq++}`
+  const view = prebuilt ?? buildView(win, key)
+  const wcId = view.webContents.id
 
   // detach() before close (Electron crashes in main if the debugger outlives the view).
   const discard = (): void => {
@@ -1112,8 +1177,9 @@ async function newPageInWindow(
   try {
     // SPIKE RULE: the view must have navigated at least once before any CDP command,
     // otherwise every command waits for a target that never appears.
+    // A popup's guest is already navigating to its target; reloading it would break the opener link.
     await withTimeout(
-      view.webContents.loadURL(HOME_URL),
+      prebuilt ? firstNavigation(view.webContents) : view.webContents.loadURL(HOME_URL),
       15000,
       'Timed out bootstrapping the Voidcast browser page.',
     )
@@ -1184,10 +1250,26 @@ async function newPageInWindow(
  * A page requested by the page itself (popup). At the cap it may only evict an earlier
  * popup: the tabs the user or the agent opened are never closed to make room for one.
  */
-async function openPopup(url: string, key: string): Promise<void> {
+async function openPopup(view: WebContentsView, url: string, key: string): Promise<void> {
+  // The guest already exists, so a refusal past this point has to close it.
+  const drop = (): void => {
+    try {
+      ownerWindow?.contentView.removeChildView(view)
+    } catch {
+      /* window or view already gone */
+    }
+    try {
+      if (!view.webContents.isDestroyed()) view.webContents.close()
+    } catch {
+      /* best effort */
+    }
+  }
   await withBrowserLock(async () => {
     const win = ownerWindow
-    if (!win || win.isDestroyed() || shuttingDown) return
+    if (!win || win.isDestroyed() || shuttingDown || view.webContents.isDestroyed()) {
+      drop()
+      return
+    }
     const st = bucket(key)
     const mine = (): BrowserPage[] => pages.filter((p) => p.key === key)
     // The cap is per project: a tab storm in one chat must not evict another project's pages.
@@ -1197,9 +1279,10 @@ async function openPopup(url: string, key: string): Promise<void> {
     }
     if (mine().length >= MAX_PAGES) {
       st.lastPermission = `popup to ${hostOf(url)} blocked — ${MAX_PAGES} pages are open; close one first`
+      drop()
       return
     }
-    await newPageInWindow(win, url, key, bucket(key).epoch, true)
+    await newPageInWindow(win, undefined, key, bucket(key).epoch, true, view)
   })
 }
 
@@ -1243,9 +1326,18 @@ export async function withSession<T>(
   fn: (page: BrowserPage) => Promise<T>,
 ): Promise<T> {
   return withBrowserLock(async () => {
-    await ensureBrowser(win, projectPath, profile)
-    const page = await ensureActivePage()
-    return fn(page)
+    // The lock runs one action at a time, so this is the state the action started from.
+    appFocusHeld = appUiFocused(win)
+    agentActing = true
+    try {
+      await ensureBrowser(win, projectPath, profile)
+      const page = await ensureActivePage()
+      return await fn(page)
+    } finally {
+      agentActing = false
+      appFocusHeldUntil = Date.now() + AGENT_FOCUS_GRACE_MS
+      for (const page of pages) reclaimFocusFrom(page)
+    }
   })
 }
 

@@ -157,6 +157,11 @@ if (process.platform === 'win32') {
 const devUserData = process.env.VOIDCAST_DEV_USER_DATA?.trim()
 if (!app.isPackaged && devUserData) app.setPath('userData', path.resolve(devUserData))
 
+// Electron advertises FedCM but has no account-chooser UI for it. "Sign in with Google" picks
+// FedCM when the user is signed in to Google, and the click then does nothing. Hiding the API
+// makes Google fall back to its popup, which the built-in browser supports.
+app.commandLine.appendSwitch('disable-blink-features', 'FedCm')
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
   process.exit(0)
