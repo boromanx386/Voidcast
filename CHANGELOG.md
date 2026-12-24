@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.16.3] — 2026-12-24
+
 ### Added
 
 - **Pixel theme**: a new choice in Options → General → INTERFACE_THEME with the website's pixel-art look.
